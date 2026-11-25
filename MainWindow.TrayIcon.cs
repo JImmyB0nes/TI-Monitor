@@ -89,7 +89,7 @@ public partial class MainWindow
         g.DrawString(text, font, brush, tx, ty);
     }
 
-    /// <summary>Simple blue shield when TIMonitor.ico is unavailable.</summary>
+    /// <summary>Einfacher Ersatz (blaues Schild), falls TIMonitor.ico fehlt.</summary>
     private static void DrawFallbackShield(Drawing.Graphics g, int size)
     {
         // Dark blue shield silhouette matching mockup base
