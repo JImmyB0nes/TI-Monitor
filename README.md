@@ -27,7 +27,7 @@
 > **Kein offizielles gematik-Produkt.** TI-Monitor ist eine unabhängige Community-App von Randy Carter (R.C.).
 > Die App **liest den Konnektor nur aus**: Sie schaltet keine Karten frei, ändert keine PINs und signiert nichts.
 
-TI-Monitor ist die eigenständige Konnektor-Überwachung aus dem [TI-Lage Monitor](https://git.jimmybones.de/jimmybones/TILageMonitor), ohne die gematik-Statusanzeige. Die App sitzt im Infobereich, fragt den lokalen Konnektor regelmäßig ab, empfängt Live-Ereignisse und meldet alle Werte als Geräte und Sensoren an Home Assistant.
+TI-Monitor überwacht den lokalen TI-Konnektor einer Praxis. Die App sitzt im Infobereich, fragt den Konnektor regelmäßig ab, empfängt Live-Ereignisse und meldet alle Werte als Geräte und Sensoren an Home Assistant.
 
 <p align="center">
   <img src="docs/assets/konnektor-uebersicht-dark.png" alt="Konnektor-Fenster – Übersicht (Vorschau mit Demodaten)" width="820"><br>
@@ -98,10 +98,7 @@ action:
       message: "{{ state_attr(trigger.entity_id, 'friendly_name') }}: noch {{ trigger.to_state.state }} Tage"
 ```
 
-Alternativ zu MQTT steht weiterhin die **REST-API** von Home Assistant (Adresse und langlebiges Zugriffstoken) zur Wahl.
-
-> [!NOTE]
-> Wer bisher die Home-Assistant-Anbindung des TI-Lage Monitors genutzt hat: TI-Monitor verwendet das Präfix `timonitor` statt `tilage`. Beide Apps können parallel laufen, ohne sich in Home Assistant zu stören. Automationen müssen auf die neuen Entitäten umgestellt werden.
+Alternativ zu MQTT steht auch die **REST-API** von Home Assistant (Adresse und langlebiges Zugriffstoken) zur Wahl.
 
 ## Einrichtung
 
