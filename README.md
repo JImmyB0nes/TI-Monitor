@@ -1,66 +1,95 @@
 <p align="center">
-  <img src="docs/assets/app-icon-128.png" alt="TI-Monitor" width="144">
+  <img src="docs/assets/app-icon.png" alt="TI-Monitor" width="112">
 </p>
 
 <h1 align="center">TI-Monitor</h1>
 
 <p align="center">
-  <strong>Den TI-Konnektor der Praxis im Windows-Tray überwachen und alles per MQTT an Home Assistant melden.</strong><br>
-  <em>Tray-Ampel · Windows-Toasts · Home-Assistant-Discovery · Autostart · Updates</em>
+  Die Windows-Tray-App für den TI-Konnektor deiner Praxis.<br>
+  <strong>Ampel statt Bauchgefühl</strong> — alles live überwacht, per MQTT bei Home Assistant.
 </p>
 
 <p align="center">
-  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest"><strong>Download</strong></a>
-  ·
-  <a href="#funktionen">Funktionen</a>
-  ·
-  <a href="#home-assistant-mqtt">Home Assistant</a>
-  ·
-  <a href="#einrichtung">Einrichtung</a>
-  ·
-  <a href="#sicherheit-und-datenschutz">Sicherheit</a>
-  ·
-  <a href="#entwicklung-und-release">Entwicklung</a>
+  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0-2f855a?style=flat-square" alt="Release"></a>
+  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078d4?style=flat-square" alt="Plattform"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6f42c1?style=flat-square" alt="Lizenz"></a>
+  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor"><img src="https://img.shields.io/badge/.NET-Self--contained-512bd9?style=flat-square" alt=".NET"></a>
+</p>
+
+<p align="center">
+  <a href="#schnellstart">Schnellstart</a> ·
+  <a href="#so-sieht-es-aus">Ansicht</a> ·
+  <a href="#home-assistant">Home Assistant</a> ·
+  <a href="#konfiguriert-den-konnektor">Konnektor</a> ·
+  <a href="#sicherheit">Sicherheit</a> ·
+  <a href="#entwicklung">Entwicklung</a>
 </p>
 
 > [!IMPORTANT]
-> **Kein offizielles gematik-Produkt.** TI-Monitor ist eine unabhängige Community-App von Randy Carter (R.C.).
-> Die App **liest den Konnektor nur aus**: Sie schaltet keine Karten frei, ändert keine PINs und signiert nichts.
+> **Kein offizielles gematik-Produkt.** TI-Monitor ist eine unabhängige Community-App von Randy Carter.
+> Sie **liest den Konnektor ausschließlich aus** — keine Kartenfreigabe, keine PIN-Änderung, keine Signatur.
 
-TI-Monitor überwacht den lokalen TI-Konnektor einer Praxis. Die App sitzt im Infobereich, fragt den Konnektor regelmäßig ab, empfängt Live-Ereignisse und meldet alle Werte als Geräte und Sensoren an Home Assistant.
+---
 
-<p align="center">
-  <img src="docs/assets/konnektor-uebersicht-dark.png" alt="Konnektor-Fenster – Übersicht (Vorschau mit Demodaten)" width="820"><br>
-  <sub>Konnektor-Fenster – Vorschau mit Demodaten</sub>
-</p>
+## Darum TI-Monitor
 
-## Funktionen
+Eine Kartendiagnose, ein VPN, das still abbricht, ein Zertifikat, das übers Wochenende abläuft:
+All das fällt in der Praxis meist erst auf, wenn es weh tut. TI-Monitor hängt unauffällig im
+Infobereich, fragt den Konnektor regelmäßig ab, lauscht Live-Ereignisse und kippt alles in eine
+Ampel, in Windows-Toasts und in Home Assistant.
 
-| | Funktion | Nutzen |
-| :--: | --- | --- |
-| 🛡️ | **Tray-Ampel** | Grün (alles OK), Amber (Hinweis), Rot (Störung, nicht erreichbar), Grau (nicht eingerichtet bzw. Abfrage läuft) |
-| 🔌 | **Konnektor-Überwachung** | SDS, VPN TI/SIS, Betriebsfehler, Kartenterminals, Karten, PIN-Status, Zertifikate, Uhrzeit-Abweichung |
-| ⚡ | **Live-Ereignisse** | CETP-Abo: Karte gesteckt/gezogen, Terminal verbunden/getrennt, sofort statt erst beim nächsten Abruf |
-| 🔔 | **Windows-Toasts** | Konnektor nicht erreichbar, VPN offline, SMC-B nicht freigeschaltet, PIN gesperrt, Zertifikatsablauf 90/30/7 Tage, Karten-/Terminal-Ereignisse |
-| 🏠 | **Home Assistant per MQTT** | MQTT-Discovery: jede Praxis wird ein Gerät mit festen Sensoren, *Last Will* meldet „offline“ |
-| 📈 | **14-Tage-Verlauf** | Erreichbarkeit, VPN TI/SIS, SMC-B und HBA als Tageskacheln mit Stundenansicht |
-| 📅 | **Ablaufkalender** | Alle Zertifikatsabläufe als `.ics` für Outlook |
-| ⬇️ | **Updates** | Prüft die Releases auf diesem Forgejo, SHA-256-Prüfung, optional stille Installation |
-| 🚀 | **Autostart** | Startet bei der Anmeldung still im Tray (`--tray`) |
-| 🎨 | **Oberfläche** | Hell-/Dunkelmodus, Deutsch/Englisch |
+| | |
+| :-- | :-- |
+| 🛡️ | **Tray-Ampel** — Grün = alles OK, Amber = Hinweis, Rot = Störung, Grau = nicht eingerichtet |
+| 🔌 | **Vollständige Konnektor-Sicht** — SDS, VPN TI/SIS, Betriebsfehler, Terminals, Karten, PIN-Status, Zertifikate, Uhrzeitabweichung |
+| ⚡ | **Live statt Polling** — CETP-Abo meldet Karte rein/raus und Terminal verbunden/trennt sofort |
+| 🔔 | **Windows-Toasts** — VPN offline, SMC-B blockiert, PIN gesperrt, Zertifikatsablauf 90/30/7 Tage |
+| 🏠 | **Home Assistant** — MQTT-Discovery, jedes Praxisgerät mit festen Sensoren, *Last Will* auf „offline" |
+| 📈 | **14-Tage-Verlauf** — Erreichbarkeit, VPN, SMC-B und HBA als Tageskacheln mit Stundenansicht |
+| 📅 | **Ablaufkalender** — alle Zertifikatstermine als `.ics` für Outlook |
+| ⬇️ | **Eigene Updates** — Releases auf diesem Forgejo, SHA-256-geprüft, optional stille Installation |
+| 🚀 | **Autostart** — läuft beim Anmelden still im Tray (`--tray`) |
+| 🎨 | **Hell & Dunkel** — Oberfläche auf Deutsch und Englisch |
 
-**Bedienung:** Ein Linksklick auf das Tray-Symbol öffnet das Konnektor-Fenster. Das Rechtsklick-Menü bietet „Jetzt abfragen“, Updates, Einstellungen, Autostart, Benachrichtigungen und Beenden. Wenn das Fenster geschlossen wird, läuft die Überwachung im Hintergrund weiter.
+**So bedienst du es:** Linksklick aufs Tray-Symbol öffnet das Konnektor-Fenster, Rechtsklick bietet
+*Jetzt abfragen*, Updates, Einstellungen, Autostart, Benachrichtigungen und Beenden. Fenster
+schließen heißt nicht aufhören — die Überwachung läuft im Hintergrund weiter.
 
-## Home Assistant (MQTT)
+## So sieht es aus
 
-Voraussetzung ist ein MQTT-Broker (z. B. das Mosquitto-Add-on) mit der MQTT-Integration in Home Assistant. Im Konnektor-Fenster unter **Verbindung → Home Assistant**:
+<table>
+  <tr>
+    <td><img src="docs/assets/konnektor-uebersicht-dark.png" alt="Übersicht" width="100%"></td>
+    <td><img src="docs/assets/konnektor-verbindung.png" alt="Verbindung" width="100%"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/konnektor-karten.png" alt="Karten" width="100%"></td>
+    <td><img src="docs/assets/konnektor-zertifikate.png" alt="Zertifikate" width="100%"></td>
+  </tr>
+</table>
 
-1. **An Home Assistant senden** einschalten, Transport **MQTT** ist voreingestellt.
-2. Broker, Port (1883, mit TLS 8883), Benutzer und Passwort eintragen und **Verbindung testen**.
-3. **Name der Praxis** vergeben. Daraus entsteht das Kürzel der Entitäten; leer bedeutet: Inhaber der SMC-B.
+<p align="center"><sub>Vorschau mit Demodaten · Hell-/Dunkelmodus folgen dem System</sub></p>
+
+## Schnellstart
+
+1. **Herunterladen:** [`TIMonitor-<Version>-Setup.exe`](https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest) — Windows 10 (ab 1809) oder 11, 64 Bit.
+2. **Installieren:** ohne Administratorrechte nach `%LocalAppData%\Programs\TIMonitor`; die .NET-Laufzeit steckt schon im Installer.
+3. **Verbinden:** Beim ersten Start öffnet sich das Fenster bei **Verbindung** — Adresse hin, Zertifikat rein, Kontext raus, speichern. Details siehe [Konnektor konfigurieren](#konfiguriert-den-konnektor).
+4. **Optional Home Assistant:** Broker und Praxisname eintragen, fertig. Details siehe [Home Assistant](#home-assistant).
+
+Ab jetzt meldet die App alles von selbst.
+
+## Home Assistant
+
+Voraussetzung ist ein MQTT-Broker (z. B. das Mosquitto-Add-on) mit eingebundener MQTT-Integration.
+Aufgerufen wird das unter **Verbindung → Home Assistant**:
+
+1. **An Home Assistant senden** einschalten — Transport **MQTT** ist voreingestellt.
+2. Broker, Port (1883, mit TLS 8883), Benutzer, Passwort — **Verbindung testen**.
+3. **Name der Praxis** vergeben. Er bildet das Kürzel der Entitäten; leer bleibt er beim Inhaber der SMC-B.
 4. **Speichern & verbinden**.
 
-Jede Praxis erscheint als eigenes Gerät. Hersteller, Modell und Firmware übernimmt die App aus dem Konnektor. Typische Entitäten:
+Danach steht jede Praxis als eigenes Gerät da, Hersteller, Modell und Firmware aus dem Konnektor übernommen.
 
 | Entität | Inhalt |
 | --- | --- |
@@ -69,7 +98,7 @@ Jede Praxis erscheint als eigenes Gerät. Hersteller, Modell und Firmware übern
 | `binary_sensor.timonitor_<praxis>_live_ereignisse` | Ereignis-Abo aktiv |
 | `binary_sensor.timonitor_<praxis>_smcb_gesteckt` | SMC-B steckt |
 | `sensor.timonitor_<praxis>_status` | `ok`, `warnung`, `stoerung`, `nicht_erreichbar`, `abfrage_abgelehnt` |
-| `sensor.timonitor_<praxis>_karten` / `_terminals` / `_betriebsfehler` | gesteckte Karten, verbundene Terminals, aktive Fehlerzustände |
+| `sensor.timonitor_<praxis>_karten` / `_terminals` / `_betriebsfehler` | gesteckte Karten, verbundene Terminals, aktive Fehler |
 | `sensor.timonitor_<praxis>_smcb_pin` | PIN-Zustand der SMC-B (Attribute `verifiziert`, `versuche_uebrig`) |
 | `sensor.timonitor_<praxis>_smcb_<iccsn>_ablauf` | Resttage SMC-B (Attribute `gueltig_bis`, `inhaber`, `terminal`, `iccsn`) |
 | `sensor.timonitor_<praxis>_hba_<iccsn>_ablauf` | Resttage HBA |
@@ -78,13 +107,14 @@ Jede Praxis erscheint als eigenes Gerät. Hersteller, Modell und Firmware übern
 | `sensor.timonitor_<praxis>_letzter_abruf` | Zeitpunkt des letzten Abrufs |
 | `sensor.timonitor_<praxis>_app_lebenszeichen` | letzte Meldung der App (Attribute `rechner`, `version`) |
 
-`<iccsn>` sind die letzten sechs Stellen der Kartennummer. MQTT-Topics liegen unter `timonitor/<praxis>/…`, die Discovery unter `homeassistant/…`.
+`<iccsn>` steht für die letzten sechs Stellen der Kartennummer. Topics liegen unter
+`timonitor/<praxis>/…`, die Discovery unter `homeassistant/…`.
 
-- Ist der PC aus oder die App beendet, setzt der Broker per *Last Will* alle Sensoren der Praxis auf **nicht verfügbar**.
-- Melden mehrere PCs derselben Praxis unter demselben Namen, bleibt die Praxis verfügbar, solange einer davon läuft.
-- Karten, die gezogen wurden, während die App nicht lief, räumt sie beim nächsten Verbinden aus Home Assistant.
+- PC aus, App zu? Der Broker setzt per *Last Will* alle Sensoren der Praxis auf **nicht verfügbar**.
+- Mehrere PCs derselben Praxis unter gleichem Namen halten die Praxis so lange für erreichbar, wie einer läuft.
+- Karten, die während der Abwesenheit gezogen wurden, räumt die App beim nächsten Verbinden aus Home Assistant.
 
-Beispiel-Automation für ablaufende Zertifikate:
+Automation für ablaufende Zertifikate, als Beispiel:
 
 ```yaml
 trigger:
@@ -98,27 +128,22 @@ action:
       message: "{{ state_attr(trigger.entity_id, 'friendly_name') }}: noch {{ trigger.to_state.state }} Tage"
 ```
 
-Alternativ zu MQTT steht auch die **REST-API** von Home Assistant (Adresse und langlebiges Zugriffstoken) zur Wahl.
+Wer keinen Broker will, nimmt stattdessen die **REST-API** von Home Assistant (Adresse plus langlebiges Zugriffstoken).
 
-## Einrichtung
+## Konfiguriert den Konnektor
 
-**Installation:** `TIMonitor-<Version>-Setup.exe` von den [Releases](https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest) herunterladen und ausführen. Die Installation erfolgt ohne Administratorrechte nach `%LocalAppData%\Programs\TIMonitor`. Beim ersten Start öffnet sich das Konnektor-Fenster direkt im Bereich **Verbindung**.
+Alles, was die App für den ersten Kontakt braucht, in Ruhe abgehakt:
 
-<details>
-<summary><strong>Konnektor Schritt für Schritt</strong></summary>
+1. **Adresse** — IP oder Hostname, optional mit Port (`192.168.1.10`, `10.0.0.5:8443`). TLS (https) bleibt üblicherweise an.
+2. **Clientzertifikat** — `.p12`/`.pfx` des Clientsystems nebst Passwort. In der Konnektor-Administration muss dieses Clientsystem hinterlegt sein.
+3. **Aufrufkontext** aus dem Infomodell — **Mandant-ID**, **Clientsystem-ID**, **Arbeitsplatz-ID**, dazu die **Benutzer-ID**, falls HBA-Zugriffe mit `4003 Keine User-ID angegeben` abbrechen.
+4. **Freigaben im Infomodell** — der Arbeitsplatz muss EventService, CardService und CertificateService nutzen dürfen.
+5. **Vertrauen prüfen** — beim ersten TLS-Handshake zeigt die App den Fingerprint. Mit dem aus der Konnektor-Administration abgleichen, erst dann freigeben.
+6. **Ereignis-Abos** (optional) — die App lauscht ab TCP-Port **48150**. Die Windows-Firewall muss eingehende Verbindungen vom Konnektor dorthin lassen. Bleibt das Abo aus, fragt die App im Intervall ab, standardmäßig alle 5 Minuten.
 
-1. **Adresse eintragen:** IP oder Hostname, optional mit Port (z. B. `192.168.1.10` oder `10.0.0.5:8443`). TLS (https) bleibt in der Regel eingeschaltet.
-2. **Clientzertifikat:** die `.p12`/`.pfx`-Datei des Clientsystems und das Passwort. Das Zertifikat muss in der Konnektor-Administration für dieses Clientsystem hinterlegt sein.
-3. **Aufrufkontext** aus dem Infomodell: **Mandant-ID**, **Clientsystem-ID**, **Arbeitsplatz-ID**, optional die **Benutzer-ID** (nötig, wenn HBA-Zugriffe mit `4003 Keine User-ID angegeben` scheitern).
-4. **Freigaben im Infomodell:** Der Arbeitsplatz muss EventService, CardService und CertificateService nutzen dürfen.
-5. **Speichern und verbinden.** Beim ersten TLS-Handshake erscheint der Fingerprint des Konnektors. Mit der Konnektor-Administration vergleichen und nur dann **vertrauen**.
-6. **Ereignis-Abos** (optional): Die App lauscht ab TCP-Port **48150** auf Ereignisse. Die Windows-Firewall muss eingehende Verbindungen vom Konnektor auf diesen Port erlauben. Ohne Abo fragt die App im eingestellten Intervall ab (Standard 5 Minuten).
+Das Diagnose-Protokoll und **Bericht kopieren** erzeugen einen Text, in dem keine Passwörter stehen.
 
-Das Diagnose-Protokoll und **Bericht kopieren** erzeugen einen Text **ohne Passwörter**.
-
-</details>
-
-### Was ausgelesen wird
+### Was die App ausliest
 
 | Bereich | Quelle | Inhalt |
 | --- | --- | --- |
@@ -126,59 +151,62 @@ Das Diagnose-Protokoll und **Bericht kopieren** erzeugen einen Text **ohne Passw
 | Betriebszustand | `EventService.GetResourceInformation` | VPN TI und VPN SIS, aktive Fehlerzustände (`EC_*`) |
 | Kartenterminals | `EventService.GetCardTerminals` | Name, CtId, IP, MAC, Slots, verbunden ja/nein |
 | Karten | `EventService.GetCards` | SMC-B, HBA, eGK, gSMC-KT: Inhaber, ICCSN, Slot, Ablaufdatum |
-| PIN-Status | `CardService.GetPinStatus` | verifiziert, Transport-PIN, gesperrt, Restversuche (nur lesen) |
-| Zertifikate | `CertificateService.ReadCardCertificate` / `VerifyCertificate` | C.AUT, C.ENC, C.SIG, C.QES: Ablauf, Aussteller, Telematik-ID; OCSP-Prüfung auf Knopfdruck |
+| PIN-Status | `CardService.GetPinStatus` | verifiziert, Transport-PIN, gesperrt, Restversuche — reines Lesen |
+| Zertifikate | `CertificateService.ReadCardCertificate` / `VerifyCertificate` | C.AUT, C.ENC, C.SIG, C.QES: Ablauf, Aussteller, Telematik-ID; OCSP auf Knopfdruck |
 | Uhrzeit | HTTP-`Date`-Header | Abweichung der Konnektor-Uhr gegenüber dem PC |
 | Live-Ereignisse | EventService-Abo + CETP | `CARD/INSERTED`, `CARD/REMOVED`, `CT/CONNECTED`, `CT/DISCONNECTED`, `CERT/CARD/STATUS` |
 
-Ein Auslesen der eGK-Versichertendaten (`ReadVSD`) findet nicht statt.
+Versichertendaten aus der eGK (`ReadVSD`) werden nicht angefasst.
 
-## Sicherheit und Datenschutz
+## Sicherheit
 
-- Die Konnektor-Anbindung bleibt im **lokalen Netz**. Passwörter liegen mit Windows-DPAPI (nur aktueller Benutzer) in `settings.json`.
-- Der private Schlüssel der P12-Datei wird nur im Speicher gehalten.
-- Das Konnektor-Zertifikat wird nach Bestätigung per SHA-256 gepinnt.
+- Die Konnektor-Anbindung verlässt das **lokale Netz** nicht.
+- Passwörter liegen DPAPI-verschlüsselt in `settings.json`, Zugriff nur durch den aktuellen Windows-Benutzer.
+- Der private Schlüssel der P12 wandert nie auf die Platte, er bleibt im Speicher.
+- Das Konnektor-Zertifikat wird nach deiner Bestätigung per SHA-256 gepinnt.
 - Der CETP-Listener nimmt nur Verbindungen der Konnektor-Adresse an.
-- Updates kommen nur per HTTPS von `git.jimmybones.de` und werden per SHA-256 (`checksums.txt`) geprüft.
+- Updates kommen ausschließlich per HTTPS von `git.jimmybones.de` und prüfen SHA-256 gegen `checksums.txt`.
 
-Lokal unter `%AppData%\TIMonitor\`:
+Alles lokal unter `%AppData%\TIMonitor\`:
 
 | Datei | Inhalt |
 | --- | --- |
-| `settings.json` | Sprache, Darstellung, Autostart, Updates, Konnektor- und Home-Assistant-Zugang (Passwörter DPAPI-verschlüsselt) |
-| `connector-history.json` | Lokaler Konnektor-Verlauf (14 Tage, abschaltbar) |
-| `connector-warnings.json` | Bereits gemeldete Ablaufstufen und PIN-Zustände (gegen doppelte Toasts) |
+| `settings.json` | Sprache, Darstellung, Autostart, Updates, Konnektor- und HA-Zugang (Passwörter DPAPI-verschlüsselt) |
+| `connector-history.json` | Konnektor-Verlauf, 14 Tage, abschaltbar |
+| `connector-warnings.json` | bereits gemeldete Ablaufstufen und PIN-Zustände, verhindert doppelte Toasts |
 | `error.log`, `update-install.log` | Fehler- und Update-Protokoll |
 
 ## Systemanforderungen
 
 | | |
 | --- | --- |
-| Betriebssystem | Windows 10 (ab 1809) oder Windows 11, 64-Bit (x64) |
-| Laufzeit | Im Installer enthalten (.NET 10 und Windows App SDK, self-contained) |
-| Netz | LAN-Zugang zum Konnektor; Zugang zum MQTT-Broker bzw. Home Assistant; HTTPS zu `git.jimmybones.de` für Updates |
+| Betriebssystem | Windows 10 ab 1809 oder Windows 11, 64 Bit (x64) |
+| Laufzeit | im Installer enthalten (.NET 10 und Windows App SDK, self-contained) |
+| Netz | LAN zum Konnektor, Zugang zum MQTT-Broker bzw. Home Assistant, HTTPS zu `git.jimmybones.de` für Updates |
 
-## Entwicklung und Release
+## Entwicklung
 
 Voraussetzungen: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), für den Installer [Inno Setup 6](https://jrsoftware.org/isinfo.php), für Releases PowerShell 7.
 
 ```powershell
-# Nur bauen (publish\TIMonitor.exe)
+# nur bauen -> publish\TIMonitor.exe
 .\Build.ps1
 
-# Bauen + Installer + checksums.txt (installer-out\)
-.\Build.ps1 -Version 1.0.0 -Installer
+# bauen, Installer und checksums.txt -> installer-out\
+.\Build.ps1 -Version 1.1.0 -Installer
 
 # Tests
 dotnet test tests\TIMonitor.Tests.csproj
 
-# Release auf Forgejo: Tag setzen, bauen, Release anlegen, Installer und Prüfsumme hochladen
+# Release auf Forgejo: Tag, Build, Release, Installer und Prüfsumme
 $env:FORGEJO_TOKEN = "<Zugriffstoken mit write:repository>"
-.\Release.ps1 -Version 1.0.0 -Notes "Erste Version"
+.\Release.ps1 -Version 1.1.0 -Notes "Neue Version"
 ```
 
-Die App fragt `…/api/v1/repos/jimmybones/TI-Monitor/releases/latest` ab. Ein Release ist erst dann installierbar, wenn `TIMonitor-<Version>-Setup.exe` und `checksums.txt` angehängt sind. Vorabversionen (`1.1.0-beta.1`) werden nicht automatisch an stabile Installationen verteilt.
+Die App prüft `…/api/v1/repos/jimmybones/TI-Monitor/releases/latest`. Installierbar ist ein Release
+erst, wenn `TIMonitor-<Version>-Setup.exe` und `checksums.txt` daran hängen. Vorabversionen wie
+`1.1.0-beta.1` gehen nie automatisch an stabile Installationen.
 
 ## Lizenz
 
-MIT – siehe [LICENSE](LICENSE).
+MIT — siehe [LICENSE](LICENSE).
