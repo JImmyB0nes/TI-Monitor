@@ -20,6 +20,8 @@ public partial class ConnectorWindow : Window
     {
         InitializeComponent();
         LocalizationService.Apply(this);
+        HeaderVersionText.Text = "v" + MainWindow.GetDisplayVersion();
+        SyncThemeToggle();
         Owner = owner.IsVisible ? owner : null;
         _ownerMain = owner;
 
@@ -122,6 +124,7 @@ public partial class ConnectorWindow : Window
         }
         HaStatusDot.Fill = Brush(key);
         HaStatusText.Text = text;
+        RenderFooterInfo();
     }
 
     private void HaTransport_Changed(object sender, RoutedEventArgs e) => UpdateHaTransport();
@@ -299,9 +302,72 @@ public partial class ConnectorWindow : Window
 
     private void OnPresenceTick(object? sender, EventArgs e)
     {
-        if (!IsVisible || _busy)
+        if (!IsVisible)
+            return;
+        RenderPollInfo();
+        if (_busy)
             return;
         RenderPresence();
+    }
+
+    /// <summary>Kopfzeile: letzter und naechster Abruf der Hintergrundueberwachung.</summary>
+    private void RenderPollInfo()
+    {
+        if (PollInfoText is null)
+            return;
+        var monitor = _ownerMain.ConnectorMonitor;
+        var last = monitor.LastSnapshot?.RetrievedAt ?? monitor.LastAttempt;
+        if (last is null)
+        {
+            PollInfoText.Text = "";
+            return;
+        }
+        var text = L($"Abruf {last:HH:mm:ss}", $"Polled {last:HH:mm:ss}");
+        if (monitor.NextAttemptAt is { } next && next > DateTime.Now)
+            text += L($" · nächster {next:HH:mm:ss}", $" · next {next:HH:mm:ss}");
+        PollInfoText.Text = text;
+    }
+
+    /// <summary>
+    /// Uebersicht im Leitstand-Raster: Verlauf links (2/3), Hinweise rechts (1/3). Fehlt eins
+    /// von beiden, nimmt das andere die ganze Breite.
+    /// </summary>
+    private void UpdateOverviewSplit()
+    {
+        if (OverviewSplit is null)
+            return;
+        var history = Last24Card.Visibility == Visibility.Visible;
+        var alerts = AlertsCard.Visibility == Visibility.Visible;
+        var cols = OverviewSplit.ColumnDefinitions;
+        cols[0].Width = history ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        cols[1].Width = history && alerts ? new GridLength(14) : new GridLength(0);
+        cols[2].Width = alerts ? new GridLength(history ? 1 : 3, GridUnitType.Star) : new GridLength(0);
+    }
+
+    /// <summary>Fusszeile rechts: Home-Assistant-Stand und Firmware des Konnektors.</summary>
+    private void RenderFooterInfo()
+    {
+        if (FooterInfoText is null)
+            return;
+        var parts = new List<string>();
+        var settings = _ownerMain.GetSettingsSnapshot().Connector;
+        if (settings.HomeAssistantEnabled)
+        {
+            var transport = settings.HomeAssistantUsesMqtt ? "MQTT" : "REST";
+            parts.Add(HomeAssistantPublisher.LastError is not null
+                ? L($"{transport}: Fehler", $"{transport}: error")
+                : HomeAssistantPublisher.LastSuccess is { } at
+                    ? L($"{transport}: {HomeAssistantPublisher.LastCount} Sensoren · {at:HH:mm}", $"{transport}: {HomeAssistantPublisher.LastCount} sensors · {at:HH:mm}")
+                    : L($"{transport}: wartet", $"{transport}: waiting"));
+        }
+        if (_snapshot?.Directory is { } dir)
+        {
+            var product = $"{dir.ProductVendorName} {dir.ProductName}".Trim();
+            var firmware = string.IsNullOrWhiteSpace(dir.FirmwareVersion) ? "" : " · Firmware " + dir.FirmwareVersion;
+            if (product.Length > 0 || firmware.Length > 0)
+                parts.Add(product + firmware);
+        }
+        FooterInfoText.Text = string.Join("   ·   ", parts);
     }
 
     /// <summary>
@@ -916,6 +982,8 @@ public partial class ConnectorWindow : Window
         RenderEventsSummary();
         RenderHistory();
         FooterText.Text = L($"Letzter Abruf: {snapshot.RetrievedAt:dd.MM.yyyy HH:mm:ss}", $"Last retrieved: {snapshot.RetrievedAt:yyyy-MM-dd HH:mm:ss}");
+        RenderFooterInfo();
+        RenderPollInfo();
         if (_ownerMain.ConnectorMonitor.DescribeReconnect(DateTime.Now) is { } reconnect)
             FooterText.Text += "  ·  " + reconnect;
     }
@@ -964,33 +1032,43 @@ public partial class ConnectorWindow : Window
     /// </summary>
     private Border Kpi(string label, string value, string? colorKey = null, bool dot = false, Action? onClick = null, UIElement? extra = null)
     {
+        // Leitstand: kleine Versal-Bezeichnung, darunter LED und Wert in Monospace.
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = label,
-            FontSize = 11,
+            Text = label.ToUpper(LocalizationService.DisplayCulture),
+            FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = Brush("TextMuted"),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
-        var line = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        var line = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         if (dot)
         {
+            var led = Brush(colorKey ?? "StatusEmpty");
             line.Children.Add(new Border
             {
-                Width = 10,
-                Height = 10,
-                CornerRadius = new CornerRadius(5),
-                Background = Brush(colorKey ?? "StatusEmpty"),
-                Margin = new Thickness(0, 0, 8, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                Width = 8,
+                Height = 8,
+                CornerRadius = new CornerRadius(4),
+                Background = led,
+                Margin = new Thickness(0, 0, 9, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                // Leichter Schein wie eine LED – nur bei einem echten Zustand.
+                Effect = colorKey is null || colorKey == "StatusEmpty" ? null : new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = (led as System.Windows.Media.SolidColorBrush)?.Color ?? System.Windows.Media.Colors.Transparent,
+                    BlurRadius = 8,
+                    ShadowDepth = 0,
+                    Opacity = 0.9
+                }
             });
         }
         line.Children.Add(new TextBlock
         {
             Text = value,
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
+            FontSize = 17,
+            FontFamily = (System.Windows.Media.FontFamily)FindResource("MonoFont"),
             Foreground = Brush(dot ? "TextMain" : colorKey ?? "TextMain"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
@@ -1079,6 +1157,7 @@ public partial class ConnectorWindow : Window
         if (hours is null)
         {
             Last24Card.Visibility = Visibility.Collapsed;
+            UpdateOverviewSplit();
             return;
         }
         Last24Grid.Children.Clear();
@@ -1155,6 +1234,7 @@ public partial class ConnectorWindow : Window
         Last24Availability.Text = availability is { } a ? $"{a:0.#} %" : "–";
         Last24Availability.Foreground = Brush(availability is null ? "TextMuted" : availability >= 99 ? "StatusOk" : availability >= 90 ? "StatusPartial" : "StatusOutage");
         Last24Card.Visibility = row > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateOverviewSplit();
     }
 
     private enum KpiTopic { Reachable, VpnTi, VpnSis, LiveEvents }
@@ -1376,6 +1456,7 @@ public partial class ConnectorWindow : Window
                 AlertsPanel.Children.Add(Alert(partial, warning, null));
 
         AlertsCard.Visibility = AlertsPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateOverviewSplit();
     }
 
     /// <summary>
@@ -3238,6 +3319,24 @@ public partial class ConnectorWindow : Window
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => _ownerMain.OpenSettingsWindow();
 
+    /// <summary>Hell/Dunkel direkt in der Kopfzeile – dieselbe Einstellung wie unter Allgemein.</summary>
+    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var settings = _ownerMain.GetSettingsSnapshot();
+        settings.DarkMode = !settings.DarkMode;
+        ThemeService.ApplyTheme(settings.DarkMode);
+        SettingsStore.Save(settings);
+        _ownerMain.ApplySettings(settings, themeChanged: true);
+        SyncThemeToggle();
+    }
+
+    /// <summary>Symbol zeigt, wohin der Knopf umschaltet: Mond im Hellen, Sonne im Dunkeln.</summary>
+    private void SyncThemeToggle()
+    {
+        if (ThemeToggleIcon is not null)
+            ThemeToggleIcon.Glyph = ThemeService.IsDark ? "\uE706" : "\uE708";
+    }
+
     /// <summary>Weiteres Clientsystem-Zertifikat zur Ablaufueberwachung hinzufuegen.</summary>
     private void AddWatchedCertificate_Click(object sender, RoutedEventArgs e)
     {
@@ -3551,6 +3650,7 @@ public partial class ConnectorWindow : Window
 
     public void ApplyThemeRefresh()
     {
+        SyncThemeToggle();
         // Waehrend einer laufenden Aktion wird nicht neu gebaut, sondern nachgeholt, sobald sie
         // fertig ist. Der Neuaufbau der Knopfe mitten in einer PIN-Abfrage am Terminal wuerde
         // die gerade beschriftete Karte austauschen. Ganz ueberspringen darf man aber auch

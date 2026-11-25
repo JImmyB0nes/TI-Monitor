@@ -196,6 +196,8 @@ public sealed class AppIcon : Shape
         "M17,3 A2.85,2.85 0 1 1 21,7 L7.5,20.5 L2,22 L3.5,16.5 Z";
 
     private const string Moon = "M21,12.8 A9,9 0 1 1 11.2,3 A7,7 0 0 0 21,12.8 Z";
+    private const string Sun =
+        "M12,8 A4,4 0 1 1 12,16 A4,4 0 1 1 12,8 Z M12,2 V4 M12,20 V22 M4.9,4.9 L6.3,6.3 M17.7,17.7 L19.1,19.1 M2,12 H4 M20,12 H22 M4.9,19.1 L6.3,17.7 M17.7,6.3 L19.1,4.9";
     private const string Power = "M12,2 V12 M18.4,6.6 A9,9 0 1 1 5.6,6.6";
     private const string Download = "M12,3 V15 M7,10 L12,15 L17,10 M5,21 H19";
     private const string Exit =
@@ -245,6 +247,7 @@ public sealed class AppIcon : Shape
         ["\uE777"] = Refresh,   // Vertrauen zuruecksetzen
         ["\uE8F1"] = Bell,      // Abos
         ["\uE708"] = Moon,      // Darstellung (Dunkelmodus)
+        ["\uE706"] = Sun,       // Hellmodus
         ["\uE7E8"] = Power,     // Start / Autostart
         ["\uE896"] = Download,  // Update installieren
         ["\uF3B1"] = Exit,      // Beenden

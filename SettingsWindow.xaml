@@ -37,7 +37,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="18,16"/>
             <Setter Property="Margin" Value="0,0,0,14"/>
         </Style>
@@ -126,9 +126,6 @@
                     <StackPanel Margin="0,16,0,0">
                     <!-- Sprache -->
                     <Border Style="{StaticResource SettingsCardStyle}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
-                        </Border.Effect>
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -175,9 +172,6 @@
                     </Border>
                     <!-- Darstellung -->
                     <Border Style="{StaticResource SettingsCardStyle}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
-                        </Border.Effect>
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -201,9 +195,6 @@
                     </Border>
                     <!-- Start -->
                     <Border Style="{StaticResource SettingsCardStyle}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
-                        </Border.Effect>
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -240,9 +231,6 @@
                     <StackPanel Margin="0,16,0,0">
                     <!-- Benachrichtigungen -->
                     <Border Style="{StaticResource SettingsCardStyle}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
-                        </Border.Effect>
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -280,9 +268,6 @@
                     <StackPanel Margin="0,16,0,0">
                     <!-- Konnektor -->
                     <Border Style="{StaticResource SettingsCardStyle}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
-                        </Border.Effect>
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -391,9 +376,6 @@
                     <StackPanel Margin="0,16,0,0">
                     <!-- Updates -->
                     <Border Style="{StaticResource SettingsCardStyle}">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.12" Direction="270" Color="#000000"/>
-                        </Border.Effect>
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
