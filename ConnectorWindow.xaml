@@ -662,14 +662,16 @@
                     <Border x:Name="StatusIconCircle"
                             Width="34" Height="34"
                             CornerRadius="8"
-                            Background="{DynamicResource StatusEmpty}"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource BorderSubtle}"
+                            Background="{DynamicResource ChipBackground}"
                             VerticalAlignment="Center"
                             Margin="0,0,14,0">
                         <local:AppIcon x:Name="StatusGlyph"
                                        Glyph="&#xE703;"
                                        Size="18"
                                        StrokeThickness="2.2"
-                                       Stroke="White"/>
+                                       Stroke="{DynamicResource TextMuted}"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="StatusTitle"
@@ -740,7 +742,7 @@
                         <TextBlock Text="Zustand, gesteckte Karte und Eckdaten des Konnektors auf einen Blick." Style="{StaticResource PageHintStyle}"/>
 
                         <!-- Leitstand: Verlauf der letzten 24 Stunden links, Hinweise rechts -->
-                        <Grid x:Name="OverviewSplit">
+                        <Grid x:Name="OverviewSplit" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="2*"/>
                                 <ColumnDefinition Width="0"/>

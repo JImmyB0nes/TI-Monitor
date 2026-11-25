@@ -39,7 +39,8 @@ rmdir /s /q ""{backup}"" 2>nul
         var cleanupBlock = backup is null ? "" : $@"rmdir /s /q ""{backup}"" 2>nul
 ";
 
-        return $@"@echo off
+        var script = $@"@echo off
+chcp 65001 >nul
 :waitforapp
 tasklist /FI ""PID eq {processId}"" /NH | findstr /C:"" {processId} "" >nul
 if not errorlevel 1 (
@@ -56,6 +57,10 @@ if not ""%updateExitCode%""==""0"" (
 del ""%~f0""
 exit /b %updateExitCode%
 ";
+        // cmd liest .cmd-Dateien in der OEM-Codepage: chcp 65001 oben schaltet auf UTF-8, damit
+        // Umlaute im Profilpfad ("Jürgen") ankommen. CRLF, weil goto/Sprungmarken mit reinem LF
+        // an Puffergrenzen danebengreifen koennen.
+        return script.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
     }
 
     private static string BuildFailureArguments(string? failedUpdateVersion)

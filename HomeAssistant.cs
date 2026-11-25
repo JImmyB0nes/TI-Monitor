@@ -163,6 +163,19 @@ public static class HomeAssistantStates
             Attr("Letzter Abruf", "mdi:clock-check-outline",
                 ("device_class", "timestamp")));
 
+        // Firmware des Konnektors (connector.sds). Bei kurzem Ausfall aus dem letzten Stand –
+        // die Firmware aendert sich nicht, nur weil der Konnektor gerade schweigt.
+        var directory = snapshot?.Directory ?? input.LastKnownSnapshot?.Directory;
+        static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        Add("sensor", "firmware", Text(directory?.FirmwareVersion) ?? "unknown",
+            Attr("Konnektor-Firmware", "mdi:chip",
+                ("hersteller", Text(directory?.ProductVendorName)),
+                ("produkt", Text(directory?.ProductName)),
+                ("produktcode", Text(directory?.ProductCode)),
+                ("produkttyp", Text(directory?.ProductType)),
+                ("produkttyp_version", Text(directory?.ProductTypeVersion)),
+                ("hardware", Text(directory?.HardwareVersion))));
+
         // --- Zertifikate: je Karte ein Sensor mit Resttagen -----------------------------
         // Ablaufdaten auch bei Ausfall aus dem letzten bekannten Stand – sie aendern sich nicht,
         // nur weil der Konnektor gerade schweigt.
@@ -308,7 +321,15 @@ public static class HomeAssistantPushPolicy
         string.Join("\n", entities
             .Where(e => e.Key is not ("app_lebenszeichen" or "letzter_abruf"))
             .OrderBy(e => e.EntityId, StringComparer.Ordinal)
-            .Select(e => e.EntityId + "=" + e.State));
+            .Select(e => e.EntityId + "=" + e.State + " " + AttributeText(e.Attributes)));
+
+    // Attribute zaehlen mit (z. B. eine zweite Warnung bei Status "warnung", VPN "seit"),
+    // der Anzeigename nicht.
+    private static string AttributeText(IReadOnlyDictionary<string, object?> attributes) =>
+        string.Join(";", attributes
+            .Where(a => a.Key != "friendly_name" && a.Value is not null)
+            .OrderBy(a => a.Key, StringComparer.Ordinal)
+            .Select(a => a.Key + ":" + JsonSerializer.Serialize(a.Value, a.Value!.GetType())));
 
     /// <summary>
     /// MQTT expire_after: dreimal das Sendeintervall, mindestens 15 Minuten – sonst
@@ -368,17 +389,17 @@ public static class HomeAssistantPublisher
     /// Sendet alle Zustaende – je nach Einstellung per REST-API oder MQTT. Nicht mehr gemeldete
     /// Karten werden entfernt (MQTT) bzw. auf "unavailable" gesetzt (REST).
     /// </summary>
-    public static async Task PublishAsync(ConnectorSettings settings, HomeAssistantInput input, CancellationToken ct)
+    public static async Task<bool> PublishAsync(ConnectorSettings settings, HomeAssistantInput input, CancellationToken ct)
     {
         if (!settings.HomeAssistantEnabled)
         {
             await HomeAssistantMqtt.StopAsync();
-            return;
+            return false;
         }
         if (settings.HomeAssistantUsesMqtt ? string.IsNullOrWhiteSpace(settings.MqttHost) : string.IsNullOrWhiteSpace(settings.HomeAssistantUrl))
-            return;
+            return false;
         if (!await Gate.WaitAsync(0, ct))
-            return; // vorheriger Versand haengt noch – nicht stapeln
+            return false; // vorheriger Versand haengt noch – nicht stapeln
         // Obergrenze fuer einen Versand: ein Broker, der den Handshake nie beantwortet, darf
         // den Versand nicht fuer immer festhalten.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -392,7 +413,7 @@ public static class HomeAssistantPublisher
                 LastCount = await HomeAssistantMqtt.PublishAsync(settings, input, ct);
                 LastSuccess = DateTime.Now;
                 LastError = null;
-                return;
+                return true;
             }
             await HomeAssistantMqtt.StopAsync();
 
@@ -422,6 +443,7 @@ public static class HomeAssistantPublisher
             LastSuccess = DateTime.Now;
             LastError = null;
             LastCount = current.Count;
+            return true;
         }
         catch (OperationCanceledException) when (outer.IsCancellationRequested)
         {
@@ -437,6 +459,7 @@ public static class HomeAssistantPublisher
             Gate.Release();
             Updated?.Invoke();
         }
+        return false;
     }
 
     /// <summary>Prueft Adresse und Token mit GET /api/ (liefert "API running.").</summary>

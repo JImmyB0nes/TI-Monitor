@@ -357,6 +357,10 @@ public static class ConnectorWarningStore
 {
     private static readonly object Gate = new();
 
+    /// <summary>So viele Abrufe in Folge darf der Ledger unlesbar sein, bevor ohne ihn gewarnt wird.</summary>
+    internal const int UnreadableLimit = 5;
+    private static int _unreadableInARow;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -377,7 +381,17 @@ public static class ConnectorWarningStore
         lock (Gate)
         {
             if (!TryLoad(LedgerPath, out var ledger))
-                return whenUnreadable;
+            {
+                // Kurz gesperrt: diesmal auslassen. Dauerhaft unlesbar (Rechte, Werkzeug haelt die
+                // Datei): nach einigen Versuchen trotzdem warnen – lieber ein Toast doppelt als
+                // ein ablaufendes Zertifikat ohne Meldung.
+                if (++_unreadableInARow < UnreadableLimit)
+                    return whenUnreadable;
+                if (_unreadableInARow == UnreadableLimit)
+                    App.LogUnhandled("ConnectorWarnings", new IOException($"{LedgerPath} ist dauerhaft nicht lesbar – Warnungen laufen ohne Gedächtnis weiter."));
+                return change(new ConnectorWarningLedger());
+            }
+            _unreadableInARow = 0;
             var result = change(ledger);
             try
             {
@@ -406,7 +420,7 @@ public static class ConnectorWarningStore
         {
             text = File.ReadAllText(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return false;
         }
@@ -414,7 +428,7 @@ public static class ConnectorWarningStore
         {
             ledger = JsonSerializer.Deserialize<ConnectorWarningLedger>(text, JsonOptions) ?? new ConnectorWarningLedger();
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or InvalidOperationException)
         {
             try { File.Move(path, path + ".corrupt", overwrite: true); } catch { /* best effort */ }
             ledger = new ConnectorWarningLedger();

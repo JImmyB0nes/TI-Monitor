@@ -162,9 +162,9 @@ def status_banner(title, detail, state="ok"):
     glyph = CHECK if state == "ok" else WARN
     cells = "".join([kpi("Erreichbar", "ja", "ok"), kpi("VPN TI", "online", "ok"), kpi("VPN SIS", "offline", "partial"),
                      kpi("Live-Ereignisse", "aktiv", "ok"), kpi("Karten", "4"), kpi("Terminals", "2")])
-    return f"""<div style="margin:16px 20px 0;background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;flex:none">
+    return f"""<div style="margin:16px 20px 0;background:var(--{state}S);border:1px solid var(--{state}B);border-radius:10px;overflow:hidden;flex:none">
   <div style="display:flex;align-items:center;padding:12px 16px">
-    <div style="width:34px;height:34px;border-radius:8px;background:var(--{state});display:flex;align-items:center;justify-content:center;margin-right:14px">{icon(glyph, 18, '#fff', 2.2)}</div>
+    <div style="width:34px;height:34px;border-radius:8px;background:var(--card);border:1px solid var(--{state}B);display:flex;align-items:center;justify-content:center;margin-right:14px">{icon(glyph, 18, f'var(--{state})', 2.2)}</div>
     <div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600">{title}</div><div class="small" style="font-size:12.5px;margin-top:2px">{detail}</div></div>
     <div style="display:flex;align-items:center;gap:8px;margin-left:16px">
       <span class="mono small" style="font-size:11.5px;margin-right:6px">Abruf 14:02:18 · nächster 14:07:18</span>
@@ -187,7 +187,7 @@ def footer(left, right):
 def connector_window(theme, active, content, title="Konnektor: alles in Ordnung", detail="RISE Konnektor · Praxis Dr. Muster · Stand 14:02:18 Uhr"):
     body = (titlebar("Konnektor") + header(active, theme) + status_banner(title, detail)
             + f'<div style="flex:1;min-height:0;overflow:hidden;padding:16px 20px 0">{content}</div>'
-            + footer("Letzter Abruf: 25.11.2026 14:02:18", "MQTT: 31 Sensoren · 14:02   ·   RISE Konnektor · Firmware 5.1.2"))
+            + footer("Letzter Abruf: 25.11.2026 14:02:18", "MQTT: 32 Sensoren · 14:02   ·   RISE Konnektor · Firmware 5.1.2"))
     return page(theme, body, 1180, 860)
 
 
@@ -219,7 +219,7 @@ def overview(theme):
                      ("TLS-Pflicht", "ja"), ("Zeitabweichung", "+2 s"), ("Laufzeit gSMC-K", "bis 20.10.2028"), ("Dienste", "12")])
     return f"""
 <div class="h-title">Übersicht</div><div class="h-hint">Zustand, gesteckte Karte und Eckdaten des Konnektors auf einen Blick.</div>
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start">
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start;margin-bottom:24px">
   <div class="panel">
     <div style="display:flex;align-items:center;margin-bottom:16px">
       <div class="tile" style="margin-right:14px">{icon(HISTORY, 16, 'var(--iconFg)')}</div>

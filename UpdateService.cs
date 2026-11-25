@@ -236,7 +236,7 @@ public static class UpdateService
             Path.Combine(Path.GetTempPath(), $"TIMonitor-Update-Backup-{Guid.NewGuid():N}"),
             updateVersion);
 
-        File.WriteAllText(helperPath, script);
+        File.WriteAllText(helperPath, script, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
         var launcher = new ProcessStartInfo
         {

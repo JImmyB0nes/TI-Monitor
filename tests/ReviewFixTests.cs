@@ -80,4 +80,26 @@ public sealed class ReviewFixTests
         Assert.True(changed.PinChanged);
         Assert.Contains("geändert", changed.Message);
     }
+
+    [Fact]
+    public void Update_script_switches_to_utf8_and_uses_crlf()
+    {
+        var profile = Path.Combine(Path.GetTempPath(), "Jürgen");
+        var script = UpdateInstallerLauncher.BuildScript(1234, Path.Combine(profile, "TIMonitor-1.2.0-Setup.exe"),
+            Path.Combine(profile, "Programs", "TIMonitor", "TIMonitor.exe"), Path.Combine(profile, "update.log"));
+        Assert.StartsWith("@echo off\r\nchcp 65001 >nul\r\n", script);
+        Assert.Contains("Jürgen", script);
+        Assert.DoesNotContain("\n", script.Replace("\r\n", ""));
+    }
+
+    [Fact]
+    public void Attribute_changes_count_for_send_changes_immediately()
+    {
+        HomeAssistantEntity Status(params string[] hints) =>
+            new("sensor.timonitor_x_status", "warnung", new Dictionary<string, object?> { ["hinweise"] = hints, ["friendly_name"] = "x" }) { Key = "status" };
+        var one = HomeAssistantPushPolicy.Signature([Status("SMC-B läuft ab")]);
+        var two = HomeAssistantPushPolicy.Signature([Status("SMC-B läuft ab", "HBA läuft ab")]);
+        Assert.NotEqual(one, two);
+        Assert.Equal(one, HomeAssistantPushPolicy.Signature([Status("SMC-B läuft ab")]));
+    }
 }
