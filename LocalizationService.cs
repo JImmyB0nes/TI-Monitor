@@ -87,7 +87,7 @@ public static class LocalizationService
         ["Homepage öffnen"] = "Open homepage",
         ["E-Mail schreiben"] = "Write email",
         ["Hinweis"] = "Notice",
-        ["gematik Fachportal · TI-Status öffnen"] = "Open gematik portal · TI status",
+        ["TI-Status öffnen · Fachportal"] = "Open TI status · Fachportal",
         ["14 Tage"] = "14 days",
         ["Übersicht"] = "Overview",
         ["Stunden"] = "Hours",
@@ -279,7 +279,7 @@ public static class LocalizationService
         ["Karten:"] = "Cards:",
         ["Verlauf lokal speichern (14 Tage)"] = "Store history locally (14 days)",
         // TI-Monitor (eigenstaendige Konnektor-App)
-        ["Kein offizielles Produkt der gematik GmbH. Die App liest den Konnektor nur aus und verändert an ihm nichts. Angaben ohne Gewähr."] = "Not an official gematik GmbH product. The app only reads the connector and never changes it. No warranty.",
+        ["Die App liest den Konnektor nur aus und verändert an ihm nichts. Angaben ohne Gewähr."] = "The app only reads the connector and never changes it. No warranty.",
         ["Projektseite öffnen"] = "Open project page",
         ["• Konnektor-Status als Ampel im Infobereich (Systemtray)"] = "• Connector status as a traffic light in the notification area (system tray)",
         ["• VPN TI/SIS, Karten, Terminals, PIN-Status und Zertifikatsabläufe"] = "• VPN TI/SIS, cards, terminals, PIN status and certificate expiry",

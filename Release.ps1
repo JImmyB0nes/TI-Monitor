@@ -47,8 +47,6 @@ $body = @"
 ``checksums.txt`` enthält die SHA-256-Prüfsumme; die App prüft sie beim Update automatisch.
 
 $Notes
-
-Kein offizielles gematik-Produkt.
 "@
 
 $release = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body (

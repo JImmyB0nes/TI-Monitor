@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.0-0f766e?style=flat-square" alt="Release"></a>
+  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.1-0f766e?style=flat-square" alt="Release"></a>
   <a href="https://git.jimmybones.de/jimmybones/TI-Monitor"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078d4?style=flat-square" alt="Windows 10 | 11 x64"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-6f42c1?style=flat-square" alt="Lizenz MIT"></a>
   <a href="https://git.jimmybones.de/jimmybones/TI-Monitor"><img src="https://img.shields.io/badge/.NET%2010-self--contained-512bd9?style=flat-square" alt=".NET 10"></a>
@@ -227,14 +227,14 @@ Voraussetzungen: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0
 .\Build.ps1
 
 # bauen, Installer und checksums.txt -> installer-out\
-.\Build.ps1 -Version 1.2.0 -Installer
+.\Build.ps1 -Version 1.2.1 -Installer
 
 # Tests
 dotnet test tests\TIMonitor.Tests.csproj
 
 # Release auf Forgejo: Tag, Build, Release, Installer und Prüfsumme
 $env:FORGEJO_TOKEN = "<Zugriffstoken mit write:repository>"
-.\Release.ps1 -Version 1.2.0 -Notes "Neue Version"
+.\Release.ps1 -Version 1.2.1 -Notes "Neue Version"
 ```
 
 Die App fragt `…/api/v1/repos/jimmybones/TI-Monitor/releases/latest` ab. Installierbar ist ein

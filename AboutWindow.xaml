@@ -173,8 +173,8 @@
                 <TextBlock FontSize="12.5"
                            Foreground="{DynamicResource TextMuted}"
                            TextWrapping="Wrap"
-                           Text="Kein offizielles Produkt der gematik GmbH. Die App liest den Konnektor nur aus und verändert an ihm nichts. Angaben ohne Gewähr."/>
-                <Button Content="gematik Fachportal · TI-Status öffnen"
+                           Text="Die App liest den Konnektor nur aus und verändert an ihm nichts. Angaben ohne Gewähr."/>
+                <Button Content="TI-Status öffnen · Fachportal"
                         Style="{DynamicResource AccentButtonStyle}"
                         Margin="0,14,0,0"
                         HorizontalAlignment="Stretch"
