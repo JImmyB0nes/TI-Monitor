@@ -45,6 +45,10 @@ public static class ConnectorConfigurationDiff
 
         [JsonPropertyName("lines")]
         public List<string> Lines { get; set; } = new();
+
+        /// <summary>Zu welchem Konnektor der Stand gehoert (Adresse). Leer bei alten Staenden.</summary>
+        [JsonPropertyName("connector")]
+        public string Connector { get; set; } = "";
     }
 
     public static State? Load()
@@ -115,7 +119,7 @@ public static class ConnectorConfigurationDiff
     /// Start (noch kein Stand) bleibt die Liste leer, damit niemand gleich nach dem Einrichten
     /// zugaetigt wird.
     /// </summary>
-    public static IReadOnlyList<string> CompareAndRemember(ConnectorSnapshot snapshot)
+    public static IReadOnlyList<string> CompareAndRemember(ConnectorSnapshot snapshot, string connectorKey = "")
     {
         // Ohne Verzeichnisdienst (connector.sds) fehlt die Grundlage – nichts vergleichen,
         // sonst erschiene jede Dienstzeile als "entfallen".
@@ -124,6 +128,11 @@ public static class ConnectorConfigurationDiff
 
         var current = Describe(snapshot);
         var previous = Load();
+        connectorKey = connectorKey.Trim().ToLowerInvariant();
+
+        // Anderer Konnektor (Adresse geaendert): neuer Ausgangsstand statt "alles geaendert".
+        if (!BelongsTo(previous, connectorKey))
+            previous = null;
 
         // Teilabruf: Terminalliste nicht geladen – den alten Stand fortschreiben statt alle
         // Terminals als entfernt zu melden.
@@ -142,10 +151,23 @@ public static class ConnectorConfigurationDiff
         {
             CapturedAt = DateTime.Now,
             Fingerprint = Fingerprint(current),
-            Lines = current
+            Lines = current,
+            Connector = connectorKey
         });
 
         return previous is null ? [] : diff;
+    }
+
+    /// <summary>
+    /// Gehoert der gespeicherte Stand zu diesem Konnektor? Alte Staende ohne Adresse gelten als
+    /// passend – sonst gaebe es nach dem Update einen Fehlalarm, nur einmal eben andersherum.
+    /// </summary>
+    internal static bool BelongsTo(State? previous, string connectorKey)
+    {
+        if (previous is null || previous.Connector.Length == 0)
+            return true;
+        var key = (connectorKey ?? "").Trim().ToLowerInvariant();
+        return key.Length == 0 || string.Equals(previous.Connector, key, StringComparison.Ordinal);
     }
 
     /// <summary>Reine Differenz zweier Merkmalsserien: "neu", "entfernt", "geaendert".</summary>

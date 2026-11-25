@@ -427,12 +427,21 @@ public sealed class ConnectorUntrustedServerException : Exception
     public string Subject { get; }
     public DateTime NotAfter { get; }
 
-    public ConnectorUntrustedServerException(string thumbprint, string subject, DateTime notAfter)
-        : base("Das TLS-Zertifikat des Konnektors ist nicht vertrauenswürdig.")
+    /// <summary>
+    /// Es war bereits ein anderes Zertifikat gepinnt: der Konnektor zeigt ein neues vor. Das
+    /// kann eine Erneuerung sein – oder ein Angreifer dazwischen. Nie wie Ersteinrichtung behandeln.
+    /// </summary>
+    public bool PinChanged { get; }
+
+    public ConnectorUntrustedServerException(string thumbprint, string subject, DateTime notAfter, bool pinChanged = false)
+        : base(pinChanged
+            ? "Das TLS-Zertifikat des Konnektors hat sich geändert und passt nicht zum gespeicherten Fingerprint."
+            : "Das TLS-Zertifikat des Konnektors ist nicht vertrauenswürdig.")
     {
         Thumbprint = thumbprint;
         Subject = subject;
         NotAfter = notAfter;
+        PinChanged = pinChanged;
     }
 }
 

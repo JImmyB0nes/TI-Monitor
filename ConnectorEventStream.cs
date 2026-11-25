@@ -15,6 +15,13 @@ public sealed class ConnectorEventSinkOptions
     public required bool UseTls { get; init; }
     public ConnectorClientCredentials? Credentials { get; init; }
     public string? PinnedFingerprint { get; init; }
+
+    /// <summary>
+    /// Der Konnektor selbst meldet TLS-Pflicht (connector.sds). Dann sendet er Ereignisse nur
+    /// per TLS (TIP1-A_4595), und eine Klartext-Verbindung ist nicht von ihm – sie wird verworfen.
+    /// Ist die Pflicht unbekannt, bleibt die Senke tolerant (Erkennung am ersten Byte).
+    /// </summary>
+    public bool RejectPlaintext { get; init; }
 }
 
 /// <summary>
@@ -118,6 +125,7 @@ public sealed class ConnectorEventStream : IDisposable
             return false;
         return string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase)
                && a.UseTls == b.UseTls
+               && a.RejectPlaintext == b.RejectPlaintext
                && string.Equals(a.PinnedFingerprint, b.PinnedFingerprint, StringComparison.OrdinalIgnoreCase)
                && ReferenceEquals(a.Credentials, b.Credentials);
     }
@@ -232,6 +240,10 @@ public sealed class ConnectorEventStream : IDisposable
                 // StopLocked schliesst den Socket und beendet ihn sofort.
                 await Task.Run(() => tls.Accept(server), ct);
                 stream = tls.Stream;
+            }
+            else if (options?.RejectPlaintext == true)
+            {
+                return; // TLS-Pflicht laut Konnektor: Klartext kommt nicht von ihm
             }
 
             // Nach dem Aufbau darf die Verbindung beliebig lange ruhen (Ereignisse sind selten).

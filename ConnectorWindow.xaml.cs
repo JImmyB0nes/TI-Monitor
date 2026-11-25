@@ -816,7 +816,8 @@ public partial class ConnectorWindow : Window
         {
             Title = L("Konnektor-Zertifikat bestätigen", "Confirm connector certificate"),
             Width = 520,
-            Height = 460,
+            SizeToContent = SizeToContent.Height,
+            MaxHeight = 760,
             MinWidth = 440,
             MinHeight = 360,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -835,6 +836,28 @@ public partial class ConnectorWindow : Window
             Margin = new Thickness(0, 0, 0, 12)
         };
         root.Children.Add(icon);
+        if (ex.PinChanged)
+        {
+            // Geaendertes Zertifikat: deutlich warnen – Erneuerung oder Angreifer dazwischen.
+            dialog.Title = L("Konnektor-Zertifikat hat sich geändert", "Connector certificate has changed");
+            root.Children.Add(new Border
+            {
+                Background = Brush("StatusOutageSurface"),
+                BorderBrush = Brush("StatusOutageBorder"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 10, 12, 10),
+                Margin = new Thickness(0, 0, 0, 14),
+                Child = new TextBlock
+                {
+                    Text = L("Achtung: Der Konnektor legt ein anderes Zertifikat vor als bisher gespeichert. Das ist nach einer Zertifikatserneuerung normal – kann aber auch bedeuten, dass sich jemand zwischen PC und Konnektor geschaltet hat. Nur vertrauen, wenn der Fingerprint mit der Konnektor-Administration übereinstimmt.",
+                          "Warning: the connector presents a different certificate than the one stored. This is normal after a certificate renewal – but it can also mean someone is intercepting the connection. Only trust it if the fingerprint matches the connector administration."),
+                    FontSize = 12.5,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Brush("TextMain")
+                }
+            });
+        }
         root.Children.Add(new TextBlock
         {
             Text = L("Dieses TLS-Zertifikat wird vom Konnektor vorgelegt. Vergleichen Sie den Fingerprint mit der Konnektor-Administration.",
@@ -882,8 +905,17 @@ public partial class ConnectorWindow : Window
             Margin = new Thickness(0, 0, 0, 16)
         });
         var buttons = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
-        var no = new System.Windows.Controls.Button { Content = L("Abbrechen", "Cancel"), Padding = new Thickness(16, 8, 16, 8), MinWidth = 110, IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
-        var yes = new System.Windows.Controls.Button { Content = L("Vertrauen", "Trust"), Padding = new Thickness(16, 8, 16, 8), MinWidth = 110, IsDefault = true, Style = (Style)FindResource("AccentButtonStyle") };
+        // Bei geaendertem Zertifikat ist Abbrechen die Vorgabe – Enter darf hier nichts vertrauen.
+        var no = new System.Windows.Controls.Button { Content = L("Abbrechen", "Cancel"), Padding = new Thickness(16, 8, 16, 8), MinWidth = 110, IsCancel = true, IsDefault = ex.PinChanged, Margin = new Thickness(0, 0, 8, 0) };
+        var yes = new System.Windows.Controls.Button
+        {
+            Content = ex.PinChanged ? L("Trotzdem vertrauen", "Trust anyway") : L("Vertrauen", "Trust"),
+            Padding = new Thickness(16, 8, 16, 8),
+            MinWidth = 110,
+            IsDefault = !ex.PinChanged
+        };
+        if (!ex.PinChanged)
+            yes.Style = (Style)FindResource("AccentButtonStyle");
         var accepted = false;
         yes.Click += (_, _) => { accepted = true; dialog.Close(); };
         no.Click += (_, _) => dialog.Close();

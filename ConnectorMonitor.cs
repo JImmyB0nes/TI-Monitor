@@ -185,6 +185,44 @@ public sealed class ConnectorMonitor : IDisposable
         _loop = Task.Run(() => LoopAsync(token), token);
     }
 
+    /// <summary>
+    /// Sofort einmal abfragen ("Jetzt abfragen" im Tray). Laeuft die Ueberwachung nicht oder hat
+    /// sich die Konfiguration geaendert, startet sie neu – das fragt ohnehin sofort ab.
+    /// Abos und gemeldete Warnungen bleiben dabei unberuehrt.
+    /// </summary>
+    public void PollNow()
+    {
+        if (_disposed)
+            return;
+        var settings = _settingsProvider().Connector;
+        if (_loop is null || _loop.IsCompleted || !string.Equals(settings.RestartKey, _runningKey, StringComparison.Ordinal))
+        {
+            Restart();
+            return;
+        }
+
+        CancellationToken token;
+        lock (_lifecycle)
+            token = _cts?.Token ?? new CancellationToken(canceled: true);
+        if (token.IsCancellationRequested)
+            return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await PollOnceAsync(_settingsProvider().Connector, token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Monitor wurde beendet.
+            }
+            catch (Exception ex)
+            {
+                App.LogUnhandled("PollNow", ex);
+            }
+        }, token);
+    }
+
     public void Stop()
     {
         StopCore(keepAlertState: false);
@@ -237,7 +275,7 @@ public sealed class ConnectorMonitor : IDisposable
         // dreht ein Accept die frische Anwesenheit auf den Datenstand zurueck.
         RefreshPresence(snapshot);
         if (settings.HistoryEnabled)
-            ConnectorHistoryStore.UpsertNow(snapshot, DateTime.Now);
+            ConnectorHistoryStore.UpsertNow(snapshot, DateTime.Now, settings.CertificateWarningDays);
         if (settings.MonitoringEnabled && (settings.NotifyCertificateExpiry || settings.NotifyPinStatus))
             NotifyLedgerWarnings(settings, snapshot);
         PublishToHomeAssistant(CancellationToken.None);
@@ -350,14 +388,14 @@ public sealed class ConnectorMonitor : IDisposable
                 await EnsureSubscriptionsAsync(client, snapshot, ct);
 
             if (settings.HistoryEnabled)
-                ConnectorHistoryStore.UpsertNow(snapshot, DateTime.Now);
+                ConnectorHistoryStore.UpsertNow(snapshot, DateTime.Now, settings.CertificateWarningDays);
 
             // Konfigurationsabgleich ueber Zeit: meldet nur Verstellungen, keine Normalfaelle.
             // Bewusst auerhalb des Verlastkastens – der Vergleich braucht keine Ablage in der
             // Timeline, nur den letzten Stand. Wer den Verlauf abschaltet, dem faellt sonst
             // lautlos auch die Warnung vor still gerollter Firmware oder verlegten Terminals weg.
             // Alle Aenderungen eines Abrufs in einem Toast statt einer Toast-Flut.
-            var changes = ConnectorConfigurationDiff.CompareAndRemember(snapshot);
+            var changes = ConnectorConfigurationDiff.CompareAndRemember(snapshot, settings.Host);
             if (changes.Count > 0)
                 Notify(L("Konnektor-Konfiguration geändert", "Connector configuration changed"),
                     string.Join("\n", changes.Take(5)) + (changes.Count > 5 ? L($"\n… und {changes.Count - 5} weitere", $"\n… and {changes.Count - 5} more") : ""),
@@ -538,6 +576,7 @@ public sealed class ConnectorMonitor : IDisposable
         {
             Host = settings.Host,
             UseTls = tlsRequired,
+            RejectPlaintext = snapshot.Directory?.TlsMandatory == true,
             Credentials = credentials,
             PinnedFingerprint = settings.PinnedServerThumbprint
         };
@@ -907,7 +946,8 @@ public sealed class ConnectorMonitor : IDisposable
     private bool NotifyLedgerWarnings(ConnectorSettings settings, ConnectorSnapshot snapshot)
     {
         var due = ConnectorWarningStore.Update(ledger =>
-            EvaluateLedger(settings, ToastService.AreNotificationsEnabled, snapshot, ClientCertificateSubject, ClientCertificateNotAfter, ledger, DateTime.Now));
+            EvaluateLedger(settings, ToastService.AreNotificationsEnabled, snapshot, ClientCertificateSubject, ClientCertificateNotAfter, ledger, DateTime.Now),
+            whenUnreadable: (IReadOnlyList<ConnectorAlert>)[]);
         var smcbShown = false;
         foreach (var alert in due)
         {

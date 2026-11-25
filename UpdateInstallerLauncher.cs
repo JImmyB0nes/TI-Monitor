@@ -74,6 +74,9 @@ exit /b %updateExitCode%
         if (string.IsNullOrWhiteSpace(value) ||
             value.IndexOfAny(new[] { '"', '\r', '\n' }) >= 0)
             throw new ArgumentException("Der Pfad enthält ungültige Zeichen.", parameterName);
-        return value;
+        // In einer .cmd-Datei erweitert cmd %…% auch innerhalb von Anfuehrungszeichen. Ein
+        // Profilname wie "50%Rabatt" zerschoesse sonst Sicherung und Installerpfad – %% ist
+        // im Skript ein woertliches Prozentzeichen.
+        return value.Replace("%", "%%", StringComparison.Ordinal);
     }
 }

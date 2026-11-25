@@ -154,17 +154,17 @@ public static class ConnectorHistoryStore
     /// Uebernimmt einen Datenstand in die aktuelle Stunde. Es wird nur verschaerft, niemals
     /// entschaerft: ein einzelner Fehler in einer Stunde soll in der Timeline sichtbar bleiben.
     /// </summary>
-    public static ConnectorHistoryFile UpsertNow(ConnectorSnapshot snapshot, DateTime now)
+    public static ConnectorHistoryFile UpsertNow(ConnectorSnapshot snapshot, DateTime now, int warningDays = DefaultWarningDays)
     {
         lock (Gate)
-            return UpsertLocked(snapshot, now);
+            return UpsertLocked(snapshot, now, warningDays);
     }
 
-    private static ConnectorHistoryFile UpsertLocked(ConnectorSnapshot snapshot, DateTime now)
+    private static ConnectorHistoryFile UpsertLocked(ConnectorSnapshot snapshot, DateTime now, int warningDays)
     {
         if (!TryLoad(out var file))
             return file; // gesperrt – lieber eine Stunde auslassen als alles ueberschreiben
-        Apply(file, snapshot, now);
+        Apply(file, snapshot, now, warningDays);
         Prune(file, now.Date);
         Save(file);
         return file;
@@ -214,11 +214,14 @@ public static class ConnectorHistoryStore
     }
 
     /// <summary>Uebernimmt einen erfolgreichen Abruf in die Stunde (I/O-frei, testbar).</summary>
-    public static void Apply(ConnectorHistoryFile file, ConnectorSnapshot snapshot, DateTime now)
+    /// <summary>Warnschwelle, wenn keine Einstellung uebergeben wird (wie in den Einstellungen voreingestellt).</summary>
+    public const int DefaultWarningDays = 60;
+
+    public static void Apply(ConnectorHistoryFile file, ConnectorSnapshot snapshot, DateTime now, int warningDays = DefaultWarningDays)
     {
         var hour = HourFor(file, now);
 
-        foreach (var alert in ConnectorHealth.Evaluate(snapshot, 60, now))
+        foreach (var alert in ConnectorHealth.Evaluate(snapshot, warningDays, now))
         {
             // Error = "full", Warning = "partial".
             var severity = alert.Urgency == ToastUrgency.Error ? "full" : "partial";
