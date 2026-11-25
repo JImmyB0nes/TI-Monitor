@@ -201,6 +201,28 @@
         <!-- ============================================================
            Knöpfe
            ============================================================ -->
+        <!-- Flacher Symbol-Knopf (X zum Wegklicken / Entfernen) -->
+        <Style x:Key="IconOnlyButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipBackground}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipBackground}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="ToolbarButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="14,9"/>
             <Setter Property="Margin" Value="8,0,0,0"/>
@@ -587,6 +609,16 @@
                                 <TextBlock Text="Bericht"/>
                             </StackPanel>
                         </Button>
+                        <Button x:Name="OpenSettingsButton" Click="OpenSettings_Click"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                AutomationProperties.Name="Einstellungen"
+                                ToolTip="Einstellungen öffnen">
+                            <StackPanel Orientation="Horizontal">
+                                <local:AppIcon Glyph="&#xE713;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
+                                           Stroke="{DynamicResource ButtonForeground}"/>
+                                <TextBlock Text="Einstellungen"/>
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="RefreshButton" Click="Refresh_Click"
                                 Style="{StaticResource ToolbarAccentButtonStyle}"
                                 AutomationProperties.Name="Aktualisieren" IsDefault="False">
@@ -850,6 +882,15 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
                     <StackPanel>
                         <DockPanel>
+                            <Button DockPanel.Dock="Right" x:Name="AddWatchedCertificateButton" Click="AddWatchedCertificate_Click"
+                                    VerticalAlignment="Top" Margin="10,2,0,0" Padding="14,9"
+                                    ToolTip="Weiteres Clientsystem-Zertifikat (.cer, .crt, .pem oder .p12) zur Ablaufüberwachung hinzufügen – z. B. von anderen Arbeitsplätzen oder dem Praxisverwaltungssystem">
+                                <StackPanel Orientation="Horizontal">
+                                    <local:AppIcon Glyph="&#xEB95;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
+                                               Stroke="{DynamicResource ButtonForeground}"/>
+                                    <TextBlock Text="Zertifikat hinzufügen"/>
+                                </StackPanel>
+                            </Button>
                             <Button DockPanel.Dock="Right" x:Name="ExportCalendarButton" Click="ExportCalendar_Click"
                                     VerticalAlignment="Top" Margin="16,2,0,0" Padding="14,9"
                                     ToolTip="Alle Zertifikatsabläufe als Kalenderdatei (.ics) für Outlook bzw. den Kalender speichern – mit Erinnerungen 90, 30 und 7 Tage vorher">
@@ -861,7 +902,7 @@
                             </Button>
                             <StackPanel>
                                 <TextBlock Text="Zertifikate" Style="{StaticResource PageTitleStyle}"/>
-                                <TextBlock Text="Ablauf von SMC-B, HBA und gSMC-KT (Kartenterminal) sowie des Clientsystem-Zertifikats. Warnstufen: 90, 30 und 7 Tage vor Ablauf."
+                                <TextBlock Text="Ablauf von Konnektor (gSMC-K), SMC-B, HBA, gSMC-KT und Clientsystem-Zertifikaten. Warnstufen: 90, 30 und 7 Tage vor Ablauf."
                                            Style="{StaticResource PageHintStyle}"/>
                             </StackPanel>
                         </DockPanel>

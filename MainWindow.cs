@@ -241,6 +241,12 @@ public partial class MainWindow : Window
 
     public AppSettings GetSettingsSnapshot() => _settings;
 
+    /// <summary>
+    /// Im Konnektor-Fenster weggeklickte Hinweise (Titel + Kernsatz). Gilt bis zum Beenden der
+    /// App; aendert sich der Text, erscheint der Hinweis wieder.
+    /// </summary>
+    public HashSet<string> DismissedNotices { get; } = new(StringComparer.Ordinal);
+
     public void ApplySettings(AppSettings settings, bool themeChanged = false)
     {
         _settings = settings;
@@ -259,7 +265,7 @@ public partial class MainWindow : Window
             _ = _connectorWindow?.ShowSmcbAsync(cardId);
     }
 
-    private void OpenSettingsWindow()
+    public void OpenSettingsWindow()
     {
         if (_settingsWindow is not null)
         {

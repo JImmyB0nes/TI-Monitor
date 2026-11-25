@@ -1352,16 +1352,28 @@ public partial class ConnectorWindow : Window
         };
     }
 
+    private List<ConnectorAlert> _lastAlerts = [];
+    private List<string> _lastWarnings = [];
+
+    private static string NoticeKey(string title, string body) => title + "\n" + body.Split('\n')[0].Trim();
+
     private void RenderAlerts(List<ConnectorAlert> alerts, List<string> warnings)
     {
+        _lastAlerts = alerts;
+        _lastWarnings = warnings;
         AlertsPanel.Children.Clear();
+        var dismissed = _ownerMain.DismissedNotices;
         foreach (var alert in alerts.OrderByDescending(a => a.Urgency))
         {
+            if (dismissed.Contains(NoticeKey(alert.Title, alert.Body)))
+                continue;
             var glyph = alert.Urgency == ToastUrgency.Error ? "\uEA39" : alert.Urgency == ToastUrgency.Warning ? "\uE7BA" : "\uE946";
             AlertsPanel.Children.Add(Alert(alert.Title, alert.Body, alert.Urgency == ToastUrgency.Error ? "StatusOutage" : "StatusPartial", glyph));
         }
+        var partial = L("Teilabfrage fehlgeschlagen", "Partial query failed");
         foreach (var warning in warnings)
-            AlertsPanel.Children.Add(Alert(L("Teilabfrage fehlgeschlagen", "Partial query failed"), warning, null));
+            if (!dismissed.Contains(NoticeKey(partial, warning)))
+                AlertsPanel.Children.Add(Alert(partial, warning, null));
 
         AlertsCard.Visibility = AlertsPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -1376,6 +1388,19 @@ public partial class ConnectorWindow : Window
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // X: Hinweis bis zum Beenden der App ausblenden (kommt wieder, wenn sich der Text aendert).
+        var key = NoticeKey(title, body);
+        var close = DismissButton(L("Hinweis ausblenden", "Dismiss notice"), () =>
+        {
+            _ownerMain.DismissedNotices.Add(key);
+            RenderAlerts(_lastAlerts, _lastWarnings);
+        });
+        close.VerticalAlignment = VerticalAlignment.Top;
+        close.Margin = new Thickness(12, -4, -6, 0);
+        Grid.SetColumn(close, 2);
+        grid.Children.Add(close);
 
         var icon = new AppIcon
         {
@@ -1789,7 +1814,16 @@ public partial class ConnectorWindow : Window
 
         // Erst sammeln, dann nach Dringlichkeit sortiert als Liste zeichnen: was zuerst
         // ablaeuft, steht oben.
-        var entries = new List<(string TypeLabel, string Title, string Subtitle, DateTime NotAfter, string Glyph)>();
+        var entries = new List<(string TypeLabel, string Title, string Subtitle, DateTime NotAfter, string Glyph, Action? OnRemove)>();
+
+        // Konnektor selbst: TLS-Zertifikat aus der gSMC-K – sein Ablauf ist das Laufzeitende.
+        if (snapshot.ServerCertificateNotAfter is { } connectorNotAfter && connectorNotAfter != default)
+        {
+            var product = snapshot.Directory is null ? "" : $"{snapshot.Directory.ProductVendorName} {snapshot.Directory.ProductName}".Trim();
+            entries.Add((L("Konnektor", "Connector"), product.Length > 0 ? product : L("Konnektor", "Connector"),
+                L("TLS-Zertifikat der gSMC-K · Laufzeitende des Konnektors", "TLS certificate of the gSMC-K · connector end of life"),
+                connectorNotAfter, "\uE968", null));
+        }
 
         var terminals = IndexTerminals(snapshot);
         foreach (var card in CardOrder(snapshot.Cards))
@@ -1798,10 +1832,10 @@ public partial class ConnectorWindow : Window
                 continue;
             var (typeLabel, title, origin) = CertificateOwner(card, terminals);
             foreach (var cert in card.Certificates.Where(c => c.NotAfter != default))
-                entries.Add((typeLabel, title, $"{cert.CertRef} · {origin}", cert.NotAfter, "\uE8C7"));
+                entries.Add((typeLabel, title, $"{cert.CertRef} · {origin}", cert.NotAfter, "\uE8C7", null));
             // Ohne gelesene Zertifikate wenigstens das Ablaufdatum aus GetCards zeigen.
             if (card.Certificates.Count == 0 && card.CertificateExpirationDate is { } expiry && expiry != default)
-                entries.Add((typeLabel, title, $"{L("Kartenzertifikat", "card certificate")} · {origin}", expiry, "\uE8C7"));
+                entries.Add((typeLabel, title, $"{L("Kartenzertifikat", "card certificate")} · {origin}", expiry, "\uE8C7", null));
         }
 
         var (clientSubject, clientNotAfter) = ClientCertificate();
@@ -1811,12 +1845,22 @@ public partial class ConnectorWindow : Window
             if (subject.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
                 subject = subject[3..].Split(',')[0];
             entries.Add((L("Clientsystem", "Client system"), subject,
-                L("TLS-Zertifikat der App (P12)", "TLS certificate of the app (P12)"), notAfter, "\uEB95"));
+                L("TLS-Zertifikat der App (P12)", "TLS certificate of the app (P12)"), notAfter, "\uEB95", null));
+        }
+
+        foreach (var watched in _ownerMain.GetSettingsSnapshot().Connector.WatchedCertificates)
+        {
+            if (watched.NotAfter == default)
+                continue;
+            var item = watched;
+            entries.Add((L("Clientsystem", "Client system"), item.DisplayName,
+                L($"Hinterlegt · {item.Subject}", $"Added manually · {item.Subject}"), item.NotAfter, "\uEB95",
+                () => RemoveWatchedCertificate(item)));
         }
 
         if (entries.Count > 0)
             CertificatesPanel.Children.Add(RowGroup(entries.OrderBy(e => e.NotAfter)
-                .Select(e => CertificateRow(e.TypeLabel, e.Title, e.Subtitle, e.NotAfter, e.Glyph, now))
+                .Select(e => CertificateRow(e.TypeLabel, e.Title, e.Subtitle, e.NotAfter, e.Glyph, now, e.OnRemove))
                 .ToList()));
 
         if (CertificatesEmpty is not null)
@@ -1827,7 +1871,7 @@ public partial class ConnectorWindow : Window
     /// Eine Zeile der Zertifikatsliste: Symbol in der Warnfarbe, Inhaber und Zertifikat,
     /// Kartenart, dann Resttage mit Ablaufleiste und Datum rechtsbuendig.
     /// </summary>
-    private UIElement CertificateRow(string typeLabel, string title, string subtitle, DateTime notAfter, string glyph, DateTime now)
+    private UIElement CertificateRow(string typeLabel, string title, string subtitle, DateTime notAfter, string glyph, DateTime now, Action? onRemove = null)
     {
         var daysLeft = ConnectorCertificateExpiry.DaysLeft(notAfter, now);
         var color = ConnectorCertificateExpiry.BrushKeyFor(daysLeft);
@@ -1837,6 +1881,7 @@ public partial class ConnectorWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var icon = new Border
         {
@@ -1924,6 +1969,14 @@ public partial class ConnectorWindow : Window
         right.Children.Add(bar);
         Grid.SetColumn(right, 3);
         row.Children.Add(right);
+
+        if (onRemove is not null)
+        {
+            var remove = DismissButton(L("Aus der Überwachung entfernen", "Remove from monitoring"), onRemove);
+            remove.Margin = new Thickness(12, 0, 0, 0);
+            Grid.SetColumn(remove, 4);
+            row.Children.Add(remove);
+        }
 
         return row;
     }
@@ -2224,6 +2277,24 @@ public partial class ConnectorWindow : Window
     }
 
     /// <summary>Kleiner Knopf, der den Wert in die Zwischenablage legt und kurz einen Haken zeigt.</summary>
+    /// <summary>Kleiner, flacher X-Knopf (Hinweis wegklicken, Eintrag entfernen).</summary>
+    private System.Windows.Controls.Button DismissButton(string tooltip, Action onClick)
+    {
+        var button = new System.Windows.Controls.Button
+        {
+            Content = new AppIcon { Glyph = "\uE711", Size = 12, Stroke = Brush("TextMuted") },
+            ToolTip = tooltip,
+            Width = 28,
+            Height = 28,
+            Style = (Style)FindResource("IconOnlyButtonStyle"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Focusable = true
+        };
+        System.Windows.Automation.AutomationProperties.SetName(button, tooltip);
+        button.Click += (_, e) => { e.Handled = true; onClick(); };
+        return button;
+    }
+
     private System.Windows.Controls.Button CopyButton(string value, string label)
     {
         var icon = new AppIcon { Glyph = "\uE8C8", Size = 14, Stroke = Brush("TextMuted") };
@@ -3132,9 +3203,17 @@ public partial class ConnectorWindow : Window
     }
 
     /// <summary>Alle bekannten Zertifikatsablaeufe – dieselbe Auswahl wie im Bereich Zertifikate.</summary>
-    internal static List<ConnectorCalendarEntry> CalendarEntries(ConnectorSnapshot snapshot, string? clientSubject, DateTime? clientNotAfter)
+    internal static List<ConnectorCalendarEntry> CalendarEntries(ConnectorSnapshot snapshot, string? clientSubject, DateTime? clientNotAfter,
+        IEnumerable<WatchedCertificate>? watched = null)
     {
         var list = new List<ConnectorCalendarEntry>();
+        if (snapshot.ServerCertificateNotAfter is { } connectorNotAfter && connectorNotAfter != default)
+            list.Add(new ConnectorCalendarEntry(L("Konnektor-Zertifikat (gSMC-K)", "Connector certificate (gSMC-K)"),
+                snapshot.Directory is null ? L("Konnektor", "Connector") : $"{snapshot.Directory.ProductVendorName} {snapshot.Directory.ProductName}".Trim(),
+                connectorNotAfter));
+        foreach (var w in watched ?? [])
+            if (w.NotAfter != default)
+                list.Add(new ConnectorCalendarEntry(L("Clientsystem-Zertifikat", "Client system certificate"), w.DisplayName, w.NotAfter));
         foreach (var card in CardOrder(snapshot.Cards))
         {
             // Dieselbe Auswahl wie im Bereich Zertifikate: SMC-B, HBA, gSMC-KT – keine eGK.
@@ -3157,6 +3236,58 @@ public partial class ConnectorWindow : Window
         return list;
     }
 
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) => _ownerMain.OpenSettingsWindow();
+
+    /// <summary>Weiteres Clientsystem-Zertifikat zur Ablaufueberwachung hinzufuegen.</summary>
+    private void AddWatchedCertificate_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = L("Clientsystem-Zertifikat auswählen", "Select client system certificate"),
+            Filter = WatchedCertificateReader.FileFilter
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var path = dialog.FileName;
+        var input = CertificatePrompt.Ask(this, System.IO.Path.GetFileNameWithoutExtension(path), WatchedCertificateReader.IsPkcs12(path));
+        if (input is null)
+            return;
+
+        WatchedCertificate cert;
+        try
+        {
+            cert = WatchedCertificateReader.Read(path, input.Value.Password, input.Value.Label);
+        }
+        catch (Exception ex)
+        {
+            ShowWarning(L($"Das Zertifikat konnte nicht gelesen werden:\n{ex.Message}", $"The certificate could not be read:\n{ex.Message}"));
+            return;
+        }
+
+        var settings = _ownerMain.GetSettingsSnapshot();
+        var list = settings.Connector.WatchedCertificates;
+        list.RemoveAll(w => string.Equals(w.Thumbprint, cert.Thumbprint, StringComparison.OrdinalIgnoreCase));
+        list.Add(cert);
+        SettingsStore.Save(settings);
+        Log($"Zertifikat zur Überwachung hinzugefügt: {cert.Subject} (bis {cert.NotAfter:dd.MM.yyyy})");
+        if (_snapshot is not null)
+            RenderCertificates(_snapshot);
+    }
+
+    private void RemoveWatchedCertificate(WatchedCertificate cert)
+    {
+        if (System.Windows.MessageBox.Show(this,
+                L($"„{cert.DisplayName}“ nicht mehr überwachen?", $"Stop monitoring “{cert.DisplayName}”?"),
+                L("Zertifikat entfernen", "Remove certificate"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+        var settings = _ownerMain.GetSettingsSnapshot();
+        settings.Connector.WatchedCertificates.RemoveAll(w => string.Equals(w.Thumbprint, cert.Thumbprint, StringComparison.OrdinalIgnoreCase));
+        SettingsStore.Save(settings);
+        if (_snapshot is not null)
+            RenderCertificates(_snapshot);
+    }
+
     private void ExportCalendar_Click(object sender, RoutedEventArgs e)
     {
         if (_snapshot is null)
@@ -3167,7 +3298,7 @@ public partial class ConnectorWindow : Window
 
         var monitor = _ownerMain.ConnectorMonitor;
         var (clientSubject, clientNotAfter) = ClientCertificate();
-        var entries = CalendarEntries(_snapshot, clientSubject, clientNotAfter);
+        var entries = CalendarEntries(_snapshot, clientSubject, clientNotAfter, _ownerMain.GetSettingsSnapshot().Connector.WatchedCertificates);
         if (entries.Count == 0)
         {
             ShowWarning(L("Es sind keine Ablaufdaten bekannt. Karte wählen und „Alle Zertifikate lesen“ verwenden.",

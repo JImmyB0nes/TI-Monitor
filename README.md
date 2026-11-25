@@ -43,7 +43,7 @@ Ampel, in Windows-Toasts und in Home Assistant.
 | 🛡️ | **Tray-Ampel** — Grün = alles OK, Amber = Hinweis, Rot = Störung, Grau = nicht eingerichtet |
 | 🔌 | **Vollständige Konnektor-Sicht** — SDS, VPN TI/SIS, Betriebsfehler, Terminals, Karten, PIN-Status, Zertifikate, Uhrzeitabweichung |
 | ⚡ | **Live statt Polling** — CETP-Abo meldet Karte rein/raus und Terminal verbunden/trennt sofort |
-| 🔔 | **Windows-Toasts** — VPN offline, SMC-B blockiert, PIN gesperrt, Zertifikatsablauf 90/30/7 Tage |
+| 🔔 | **Windows-Toasts** — VPN offline, SMC-B blockiert, PIN gesperrt, Zertifikatsablauf 90/30/7 Tage (Karten, Clientsysteme, Konnektor selbst) |
 | 🏠 | **Home Assistant** — MQTT-Discovery, jedes Praxisgerät mit festen Sensoren, *Last Will* auf „offline" |
 | 📈 | **14-Tage-Verlauf** — Erreichbarkeit, VPN, SMC-B und HBA als Tageskacheln mit Stundenansicht |
 | 📅 | **Ablaufkalender** — alle Zertifikatstermine als `.ics` für Outlook |
@@ -103,7 +103,9 @@ Danach steht jede Praxis als eigenes Gerät da, Hersteller, Modell und Firmware 
 | `sensor.timonitor_<praxis>_smcb_<iccsn>_ablauf` | Resttage SMC-B (Attribute `gueltig_bis`, `inhaber`, `terminal`, `iccsn`) |
 | `sensor.timonitor_<praxis>_hba_<iccsn>_ablauf` | Resttage HBA |
 | `sensor.timonitor_<praxis>_smckt_<iccsn>_ablauf` | Resttage gSMC-KT des Kartenterminals |
-| `sensor.timonitor_<praxis>_clientsystem_ablauf` | Resttage Clientsystem-Zertifikat |
+| `sensor.timonitor_<praxis>_clientsystem_ablauf` | Resttage Clientsystem-Zertifikat der App |
+| `sensor.timonitor_<praxis>_clientsystem_<id>_ablauf` | Resttage weiterer hinterlegter Clientsystem-Zertifikate (`<id>` = Anfang des Fingerprints) |
+| `sensor.timonitor_<praxis>_konnektor_ablauf` | Resttage des Konnektor-Zertifikats (gSMC-K) – Laufzeitende des Konnektors |
 | `sensor.timonitor_<praxis>_letzter_abruf` | Zeitpunkt des letzten Abrufs |
 | `sensor.timonitor_<praxis>_app_lebenszeichen` | letzte Meldung der App (Attribute `rechner`, `version`) |
 
@@ -153,8 +155,11 @@ Das Diagnose-Protokoll und **Bericht kopieren** erzeugen einen Text, in dem kein
 | Karten | `EventService.GetCards` | SMC-B, HBA, eGK, gSMC-KT: Inhaber, ICCSN, Slot, Ablaufdatum |
 | PIN-Status | `CardService.GetPinStatus` | verifiziert, Transport-PIN, gesperrt, Restversuche — reines Lesen |
 | Zertifikate | `CertificateService.ReadCardCertificate` / `VerifyCertificate` | C.AUT, C.ENC, C.SIG, C.QES: Ablauf, Aussteller, Telematik-ID; OCSP auf Knopfdruck |
+| Konnektor-Zertifikat | TLS-Handshake (gSMC-K) | Ablaufdatum = Laufzeitende des Konnektors (nur bei HTTPS) |
 | Uhrzeit | HTTP-`Date`-Header | Abweichung der Konnektor-Uhr gegenüber dem PC |
 | Live-Ereignisse | EventService-Abo + CETP | `CARD/INSERTED`, `CARD/REMOVED`, `CT/CONNECTED`, `CT/DISCONNECTED`, `CERT/CARD/STATUS` |
+
+**Weitere Clientsystem-Zertifikate:** Der Konnektor gibt die Zertifikate anderer Clientsysteme über keine Schnittstelle heraus. Unter **Zertifikate → Zertifikat hinzufügen** lassen sich deshalb weitere Zertifikate als `.cer`/`.crt`/`.pem` (ohne Passwort) oder `.p12`/`.pfx` (Passwort nur zum einmaligen Lesen) hinterlegen, etwa von anderen Arbeitsplätzen oder dem Praxisverwaltungssystem. Gespeichert werden nur Name, Inhaber, Ablaufdatum und Fingerprint. Diese Zertifikate erscheinen in Liste, Ablaufkalender und Home Assistant und lösen dieselben Warnungen aus.
 
 Versichertendaten aus der eGK (`ReadVSD`) werden nicht angefasst.
 

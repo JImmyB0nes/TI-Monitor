@@ -153,6 +153,14 @@ public sealed class ConnectorSettings
     public string? MqttPasswordProtected { get; set; }
 
     /// <summary>
+    /// Weitere Clientsystem-Zertifikate (z. B. anderer Arbeitsplaetze oder des PVS), deren Ablauf
+    /// mit ueberwacht wird. Der Konnektor gibt sie ueber keine Schnittstelle heraus – sie werden
+    /// einmal aus einer .cer/.p12-Datei gelesen; gespeichert werden nur Inhaber und Ablaufdatum.
+    /// </summary>
+    [JsonPropertyName("watchedCertificates")]
+    public List<WatchedCertificate> WatchedCertificates { get; set; } = new();
+
+    /// <summary>
     /// Schluessel der Angaben, deren Aenderung einen Neustart der Ueberwachung braucht. Alles
     /// andere (Toast-Filter, Verlauf) liest der Monitor bei
     /// jedem Abruf neu – ein Neustart wuerde nur Abos kappen und Warnungen erneut melden.
@@ -191,7 +199,51 @@ public sealed class ConnectorSettings
         !string.IsNullOrWhiteSpace(ClientSystemId) &&
         !string.IsNullOrWhiteSpace(WorkplaceId);
 
-    public ConnectorSettings Clone() => (ConnectorSettings)MemberwiseClone();
+    public ConnectorSettings Clone()
+    {
+        var copy = (ConnectorSettings)MemberwiseClone();
+        copy.WatchedCertificates = WatchedCertificates.Select(w => w with { }).ToList();
+        return copy;
+    }
+}
+
+/// <summary>Ein zusaetzlich beobachtetes Clientsystem-Zertifikat (nur Metadaten, kein Schluessel).</summary>
+public sealed record WatchedCertificate
+{
+    /// <summary>Frei waehlbarer Name, z. B. "Empfang" oder "PVS-Server".</summary>
+    [JsonPropertyName("label")]
+    public string Label { get; init; } = "";
+
+    [JsonPropertyName("subject")]
+    public string Subject { get; init; } = "";
+
+    [JsonPropertyName("notAfter")]
+    public DateTime NotAfter { get; init; }
+
+    /// <summary>SHA-256 des Zertifikats (hex) – eindeutiger Schluessel fuer Warnungen und Sensoren.</summary>
+    [JsonPropertyName("thumbprint")]
+    public string Thumbprint { get; init; } = "";
+
+    [JsonPropertyName("sourceFile")]
+    public string SourceFile { get; init; } = "";
+
+    /// <summary>Kurzkennung fuer Entitaeten: die ersten acht Zeichen des Fingerprints.</summary>
+    [JsonIgnore]
+    public string ShortId => Thumbprint.Length >= 8 ? Thumbprint[..8].ToLowerInvariant() : Thumbprint.ToLowerInvariant();
+
+    /// <summary>Anzeigename: Name, sonst CN des Zertifikats.</summary>
+    [JsonIgnore]
+    public string DisplayName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Label))
+                return Label.Trim();
+            var cn = Subject.Split(',').Select(p => p.Trim())
+                .FirstOrDefault(p => p.StartsWith("CN=", StringComparison.OrdinalIgnoreCase));
+            return cn is null ? Subject : cn[3..];
+        }
+    }
 }
 
 /// <summary>Windows-DPAPI-Schutz für gespeicherte Geheimnisse (nur der angemeldete Benutzer kann entschlüsseln).</summary>

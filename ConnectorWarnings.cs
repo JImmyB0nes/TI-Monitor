@@ -11,7 +11,11 @@ public enum ConnectorCertificateKind
     Hba,
     ClientSystem,
     /// <summary>Geraetekarte im Kartenterminal – am Ende der Enum, damit gespeicherte Werte gleich bleiben.</summary>
-    SmcKt
+    SmcKt,
+    /// <summary>TLS-Zertifikat des Konnektors (gSMC-K) – sein Ablauf ist das Laufzeitende des Konnektors.</summary>
+    Connector,
+    /// <summary>Zusaetzlich hinterlegtes Clientsystem-Zertifikat (anderer Arbeitsplatz, PVS).</summary>
+    WatchedClientSystem
 }
 
 /// <summary>Ein Zertifikat, dessen Ablauf beobachtet wird (I/O-frei).</summary>
@@ -79,7 +83,8 @@ public static class ConnectorCertificateExpiry
     /// Sammelt die beobachteten Zertifikate: je SMC-B und HBA das frueheste bekannte Ablaufdatum,
     /// dazu das Clientsystem-Zertifikat (P12), falls vorhanden.
     /// </summary>
-    public static List<ConnectorCertificateSubject> Collect(ConnectorSnapshot snapshot, string? clientSubject, DateTime? clientNotAfter)
+    public static List<ConnectorCertificateSubject> Collect(ConnectorSnapshot snapshot, string? clientSubject, DateTime? clientNotAfter,
+        IEnumerable<WatchedCertificate>? watched = null)
     {
         var list = new List<ConnectorCertificateSubject>();
         foreach (var card in snapshot.Cards)
@@ -122,6 +127,22 @@ public static class ConnectorCertificateExpiry
             var subject = string.IsNullOrWhiteSpace(clientSubject) ? "P12" : clientSubject!;
             list.Add(new ConnectorCertificateSubject($"{ConnectorCertificateKind.ClientSystem}:{subject}", ConnectorCertificateKind.ClientSystem,
                 LocalizationService.Pick("Clientsystem-Zertifikat", "Client system certificate"), clientExpiry));
+        }
+
+        // Konnektor selbst: das TLS-Zertifikat aus dem Handshake stammt aus der gSMC-K.
+        if (snapshot.ServerCertificateNotAfter is { } connectorExpiry && connectorExpiry != default)
+            list.Add(new ConnectorCertificateSubject($"{ConnectorCertificateKind.Connector}:{snapshot.ServerCertificateThumbprint ?? snapshot.ServerCertificateSubject ?? "tls"}",
+                ConnectorCertificateKind.Connector, LocalizationService.Pick("Konnektor", "Connector"), connectorExpiry));
+
+        foreach (var w in watched ?? [])
+        {
+            if (w.NotAfter == default || string.IsNullOrWhiteSpace(w.Thumbprint))
+                continue;
+            // Das eigene P12 der App nicht doppelt melden.
+            if (clientNotAfter == w.NotAfter && string.Equals(clientSubject, w.Subject, StringComparison.OrdinalIgnoreCase))
+                continue;
+            list.Add(new ConnectorCertificateSubject($"{ConnectorCertificateKind.WatchedClientSystem}:{w.Thumbprint}",
+                ConnectorCertificateKind.WatchedClientSystem, w.DisplayName, w.NotAfter));
         }
         return list;
     }
@@ -171,9 +192,14 @@ public static class ConnectorCertificateExpiry
             ConnectorCertificateKind.SmcB => L($"SMC-B-Zertifikat ({subject.Label})", $"SMC-B certificate ({subject.Label})"),
             ConnectorCertificateKind.Hba => L($"HBA-Zertifikat ({subject.Label})", $"HBA certificate ({subject.Label})"),
             ConnectorCertificateKind.SmcKt => L($"gSMC-KT-Zertifikat ({subject.Label})", $"gSMC-KT certificate ({subject.Label})"),
+            ConnectorCertificateKind.Connector => L("Konnektor-Zertifikat (gSMC-K)", "Connector certificate (gSMC-K)"),
+            ConnectorCertificateKind.WatchedClientSystem => L($"Clientsystem-Zertifikat ({subject.Label})", $"Client system certificate ({subject.Label})"),
             _ => subject.Label
         };
-        var action = subject.Kind == ConnectorCertificateKind.ClientSystem
+        var action = subject.Kind == ConnectorCertificateKind.Connector
+            ? L("Mit dem Ablauf endet die Laufzeit des Konnektors – Laufzeitverlängerung bzw. Tausch rechtzeitig beim Dienstleister beauftragen.",
+                "When it expires, the connector reaches end of life – order a runtime extension or replacement from your service provider in time.")
+            : subject.Kind is ConnectorCertificateKind.ClientSystem or ConnectorCertificateKind.WatchedClientSystem
             ? L("Neues Clientsystem-Zertifikat in der Konnektor-Administration erzeugen und in der App hinterlegen.",
                 "Create a new client system certificate in the connector administration and select it in the app.")
             : subject.Kind == ConnectorCertificateKind.SmcKt
