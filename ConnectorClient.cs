@@ -159,7 +159,8 @@ public sealed class ConnectorClient : IDisposable
         catch (ConnectorTlsException ex) when (ex.PinFailure && _transport.LastServerCertificate is { } cert)
         {
             RememberServerCertificate();
-            throw new ConnectorUntrustedServerException(cert.Sha256Fingerprint, cert.Subject, cert.NotAfter);
+            throw new ConnectorUntrustedServerException(cert.Sha256Fingerprint, cert.Subject, cert.NotAfter,
+                pinChanged: !string.IsNullOrWhiteSpace(_settings.PinnedServerThumbprint));
         }
         catch (Exception ex) when (ex is IOException or SocketException or TimeoutException or ConnectorTlsException)
         {

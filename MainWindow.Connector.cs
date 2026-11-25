@@ -40,7 +40,7 @@ public partial class MainWindow
 
     private void RefreshConnectorNow()
     {
-        ConnectorMonitor.Restart();
+        ConnectorMonitor.PollNow();
         UpdateTrayStatus();
     }
 

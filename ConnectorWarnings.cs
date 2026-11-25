@@ -366,12 +366,18 @@ public static class ConnectorWarningStore
     public static string LedgerPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TIMonitor", "connector-warnings.json");
 
-    /// <summary>Laedt, veraendert und speichert unter einer Sperre.</summary>
-    public static T Update<T>(Func<ConnectorWarningLedger, T> change)
+    /// <summary>
+    /// Laedt, veraendert und speichert unter einer Sperre. Ist die Datei vorhanden, aber gerade
+    /// nicht lesbar (Virenscanner, Sicherung), wird nichts bewertet und nichts geschrieben –
+    /// sonst ueberschriebe ein leerer Ledger das Gedaechtnis und jede Warnung kaeme erneut.
+    /// Der naechste Abruf holt es nach.
+    /// </summary>
+    public static T Update<T>(Func<ConnectorWarningLedger, T> change, T whenUnreadable)
     {
         lock (Gate)
         {
-            var ledger = Load();
+            if (!TryLoad(LedgerPath, out var ledger))
+                return whenUnreadable;
             var result = change(ledger);
             try
             {
@@ -385,21 +391,38 @@ public static class ConnectorWarningStore
         }
     }
 
-    private static ConnectorWarningLedger Load()
+    /// <summary>
+    /// Fehlt die Datei, gilt ein leerer Ledger. Ist sie gesperrt, gibt es false. Ist sie
+    /// kaputt (kein JSON), wird sie beiseitegelegt und neu begonnen – das ist kein voruebergehender
+    /// Zustand, sonst kaemen nie wieder Warnungen.
+    /// </summary>
+    internal static bool TryLoad(string path, out ConnectorWarningLedger ledger)
     {
+        ledger = new ConnectorWarningLedger();
+        if (!File.Exists(path))
+            return true;
+        string text;
         try
         {
-            if (!File.Exists(LedgerPath))
-                return new ConnectorWarningLedger();
-            var ledger = JsonSerializer.Deserialize<ConnectorWarningLedger>(File.ReadAllText(LedgerPath), JsonOptions) ?? new ConnectorWarningLedger();
-            ledger.CertificateStages = new Dictionary<string, int>(ledger.CertificateStages ?? new(), StringComparer.Ordinal);
-            ledger.PinConditions = new Dictionary<string, string>(ledger.PinConditions ?? new(), StringComparer.Ordinal);
-            return ledger;
+            text = File.ReadAllText(path);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new ConnectorWarningLedger();
+            return false;
         }
+        try
+        {
+            ledger = JsonSerializer.Deserialize<ConnectorWarningLedger>(text, JsonOptions) ?? new ConnectorWarningLedger();
+        }
+        catch (JsonException)
+        {
+            try { File.Move(path, path + ".corrupt", overwrite: true); } catch { /* best effort */ }
+            ledger = new ConnectorWarningLedger();
+            return true;
+        }
+        ledger.CertificateStages = new Dictionary<string, int>(ledger.CertificateStages ?? new(), StringComparer.Ordinal);
+        ledger.PinConditions = new Dictionary<string, string>(ledger.PinConditions ?? new(), StringComparer.Ordinal);
+        return true;
     }
 }
 

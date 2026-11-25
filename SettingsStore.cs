@@ -1,3 +1,4 @@
+using System.Threading;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -68,33 +69,68 @@ public static class SettingsStore
 
     public static bool Exists => File.Exists(SettingsPath);
 
+    /// <summary>
+    /// True, solange eine vorhandene settings.json nicht gelesen werden konnte. Dann wird nicht
+    /// gespeichert – sonst ueberschrieben die Standardwerte Konnektor-Zugang, Pin und Passwoerter.
+    /// </summary>
+    public static bool SaveBlocked { get; private set; }
+
     public static AppSettings Load()
     {
+        var defaults = new AppSettings();
+        defaults.EnsureDefaults();
+        if (!File.Exists(SettingsPath))
+        {
+            SaveBlocked = false;
+            return defaults;
+        }
+
+        // Kurz gesperrt (Virenscanner, Sicherung, Anmeldung): einige Male nachfassen.
+        string? json = null;
+        for (var attempt = 0; attempt < 10 && json is null; attempt++)
+        {
+            try
+            {
+                json = File.ReadAllText(SettingsPath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(200);
+            }
+        }
+        if (json is null)
+        {
+            SaveBlocked = true;
+            return defaults;
+        }
+
         try
         {
-            if (!File.Exists(SettingsPath))
-            {
-                var defaults = new AppSettings();
-                defaults.EnsureDefaults();
-                return defaults;
-            }
-
-            var json = File.ReadAllText(SettingsPath);
-            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
-                           ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
             settings.EnsureDefaults();
+            SaveBlocked = false;
             return settings;
         }
-        catch
+        catch (JsonException)
         {
-            var defaults = new AppSettings();
-            defaults.EnsureDefaults();
+            // Kaputt statt gesperrt: beiseitelegen, damit nichts verloren geht, dann neu beginnen.
+            try
+            {
+                File.Copy(SettingsPath, Path.Combine(SettingsDirectory, $"settings.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}.json"), overwrite: true);
+            }
+            catch
+            {
+                // Sicherung ist best effort.
+            }
+            SaveBlocked = false;
             return defaults;
         }
     }
 
     public static void Save(AppSettings settings)
     {
+        if (SaveBlocked)
+            return;
         try
         {
             settings.EnsureDefaults();
@@ -103,7 +139,7 @@ public static class SettingsStore
         }
         catch
         {
-            // Einstellungen sind optional – Fehler still ignorieren
+            // Speichern ist best effort – die laufenden Werte bleiben im Speicher.
         }
     }
 }

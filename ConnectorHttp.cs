@@ -130,6 +130,12 @@ public sealed class ConnectorHttpTransport : IConnectorHttpTransport
             {
                 protocol.Connect(client);
             }
+            catch (IOException ex) when (ex is not TlsException && ex.InnerException is SocketException { SocketErrorCode: SocketError.TimedOut })
+            {
+                // Konnektor nimmt TCP an, antwortet aber im Handshake nicht: Zeitueberschreitung,
+                // kein TLS-Fehler – sonst sucht der Nutzer bei Zertifikat und Cipher.
+                throw new TimeoutException(ex.Message, ex);
+            }
             catch (Exception ex) when (ex is TlsException or IOException)
             {
                 throw ConnectorTlsClient.Translate(ex, client);
