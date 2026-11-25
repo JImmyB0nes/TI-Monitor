@@ -21,9 +21,6 @@ public partial class AboutWindow : Window
     private void OpenHomepage_Click(object sender, RoutedEventArgs e) =>
         OpenUrl("https://www.jimmybones.de");
 
-    private void OpenEmail_Click(object sender, RoutedEventArgs e) =>
-        OpenUrl("mailto:Webmaster@JimmyBones.de");
-
     private static void OpenUrl(string url)
     {
         try
