@@ -134,6 +134,24 @@ public sealed class ConnectorSettings
     [JsonPropertyName("homeAssistantTransport")]
     public string HomeAssistantTransport { get; set; } = "mqtt";
 
+    /// <summary>
+    /// Wie oft an Home Assistant gesendet wird, in Minuten (REST und MQTT). 0 = mit jedem Abruf
+    /// des Konnektors (bisheriges Verhalten). Ein eigener Takt sendet auch zwischen zwei Abrufen –
+    /// dann mit dem letzten Stand, das haelt u. a. das Lebenszeichen frisch.
+    /// </summary>
+    [JsonPropertyName("homeAssistantPushMinutes")]
+    public int HomeAssistantPushMinutes { get; set; }
+
+    /// <summary>
+    /// Bei eigenem Takt: aendert sich ein Zustand (VPN, Karte, Status …), sofort senden statt
+    /// bis zum naechsten Takt zu warten.
+    /// </summary>
+    [JsonPropertyName("homeAssistantPushOnChange")]
+    public bool HomeAssistantPushOnChange { get; set; } = true;
+
+    /// <summary>Hoechstwert fuer das Sendeintervall (Minuten).</summary>
+    public const int MaxHomeAssistantPushMinutes = 1440;
+
     [JsonIgnore]
     public bool HomeAssistantUsesMqtt => string.Equals(HomeAssistantTransport, "mqtt", StringComparison.OrdinalIgnoreCase);
 

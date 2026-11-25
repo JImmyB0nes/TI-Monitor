@@ -1244,7 +1244,7 @@
                                             </Border>
                                             <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                                 <TextBlock Text="Home Assistant" Style="{StaticResource SectionTitleStyle}"/>
-                                                <TextBlock Text="Schickt nach jedem Abruf Erreichbarkeit, VPN TI/SIS, Live-Ereignisse, Karten, Terminals und die Restlaufzeit von SMC-B, HBA, gSMC-KT und Clientsystem-Zertifikat als Sensoren an Home Assistant."
+                                                <TextBlock Text="Schickt Erreichbarkeit, VPN TI/SIS, Live-Ereignisse, Karten, Terminals und die Restlaufzeiten der Zertifikate als Sensoren an Home Assistant – mit jedem Abruf oder in einem eigenen Takt."
                                                            Style="{StaticResource SectionHintStyle}"/>
                                             </StackPanel>
                                         </DockPanel>
@@ -1338,6 +1338,31 @@
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="Entitäten" Style="{StaticResource FieldLabelStyle}"/>
                                                 <TextBlock x:Name="HaEntityPreview" Style="{StaticResource MonoStyle}" Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <!-- Sendeintervall: gilt fuer REST und MQTT -->
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="18"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Senden alle" Style="{StaticResource FieldLabelStyle}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBox x:Name="HaPushBox" Width="80"
+                                                             ToolTip="Minuten zwischen zwei Sendungen an Home Assistant. 0 = mit jedem Abruf des Konnektors."/>
+                                                    <TextBlock Text="Minuten" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                               Foreground="{DynamicResource TextMuted}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="0 = mit jedem Abruf des Konnektors" Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <CheckBox x:Name="HaPushOnChangeToggle" Content="Änderungen sofort senden"
+                                                          Style="{DynamicResource ThemeAwareCheckBoxStyle}"
+                                                          ToolTip="Ändert sich ein Zustand (VPN, Karte, Status …), wird sofort gesendet statt bis zum nächsten Takt zu warten."/>
+                                                <TextBlock Text="Nur bei eigenem Takt: VPN, Karten oder Status sofort melden"
+                                                           Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"/>
                                             </StackPanel>
                                         </Grid>
                                         <DockPanel Margin="0,16,0,0">

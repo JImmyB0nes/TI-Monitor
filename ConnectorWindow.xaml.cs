@@ -452,6 +452,8 @@ public partial class ConnectorWindow : Window
         HaEnabledToggle.IsChecked = s.HomeAssistantEnabled;
         HaUrlBox.Text = s.HomeAssistantUrl;
         HaNameBox.Text = s.HomeAssistantName;
+        HaPushBox.Text = s.HomeAssistantPushMinutes.ToString(CultureInfo.InvariantCulture);
+        HaPushOnChangeToggle.IsChecked = s.HomeAssistantPushOnChange;
         HaTokenHint.Text = string.IsNullOrEmpty(s.HomeAssistantTokenProtected) ? "" : L("gespeichert", "saved");
         MqttHostBox.Text = s.MqttHost;
         MqttPortBox.Text = s.MqttPort.ToString(CultureInfo.InvariantCulture);
@@ -491,6 +493,9 @@ public partial class ConnectorWindow : Window
         current.HomeAssistantEnabled = HaEnabledToggle.IsChecked == true;
         current.HomeAssistantUrl = HaUrlBox.Text.Trim();
         current.HomeAssistantName = HaNameBox.Text.Trim();
+        if (int.TryParse(HaPushBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var pushMinutes))
+            current.HomeAssistantPushMinutes = Math.Clamp(pushMinutes, 0, ConnectorSettings.MaxHomeAssistantPushMinutes);
+        current.HomeAssistantPushOnChange = HaPushOnChangeToggle.IsChecked == true;
         if (HaTokenBox.Password.Length > 0)
             current.HomeAssistantTokenProtected = SecretProtector.Protect(HaTokenBox.Password.Trim());
         current.HomeAssistantTransport = HaMqttRadio.IsChecked == true ? "mqtt" : "rest";
@@ -519,6 +524,10 @@ public partial class ConnectorWindow : Window
     {
         if (s.HomeAssistantEnabled)
         {
+            if (!int.TryParse(HaPushBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var push)
+                || push < 0 || push > ConnectorSettings.MaxHomeAssistantPushMinutes)
+                return L($"Home Assistant: „Senden alle“ muss eine ganze Zahl zwischen 0 und {ConnectorSettings.MaxHomeAssistantPushMinutes} Minuten sein (0 = mit jedem Abruf).",
+                    $"Home Assistant: “Send every” must be a whole number between 0 and {ConnectorSettings.MaxHomeAssistantPushMinutes} minutes (0 = with every poll).");
             if (s.HomeAssistantUsesMqtt)
             {
                 if (string.IsNullOrWhiteSpace(s.MqttHost))

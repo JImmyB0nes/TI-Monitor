@@ -140,7 +140,8 @@ Einrichten unter **Verbindung → Home Assistant**:
 1. **An Home Assistant senden** einschalten – Transport **MQTT** ist voreingestellt.
 2. Broker, Port (1883, mit TLS 8883), Benutzer und Passwort eintragen, **Verbindung testen**.
 3. **Name der Praxis** vergeben. Er bildet das Kürzel der Entitäten; leer gilt der Inhaber der SMC-B.
-4. **Speichern & verbinden**.
+4. **Senden alle … Minuten** festlegen (gilt für MQTT und REST). `0` sendet mit jedem Abruf des Konnektors. Ein eigener Takt sendet unabhängig davon, auch zwischen zwei Abrufen mit dem letzten Stand. Mit **Änderungen sofort senden** gehen Zustandswechsel (VPN, Karte, Status …) trotzdem gleich raus.
+5. **Speichern & verbinden**.
 
 Jede Praxis erscheint als eigenes Gerät; Hersteller, Modell und Firmware kommen aus dem Konnektor.
 Den aktuellen Stand (z. B. „MQTT: 31 Sensoren · 14:02“) zeigt die Fußzeile des Leitstands.
