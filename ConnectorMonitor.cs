@@ -433,6 +433,7 @@ public sealed class ConnectorMonitor : IDisposable
         {
             Machine = Environment.MachineName,
             AppVersion = AppVersionText,
+            WatchedCertificates = settings.WatchedCertificates,
             LastKnownSnapshot = LastSnapshot
         };
         _ = Task.Run(() => HomeAssistantPublisher.PublishAsync(settings, input, ct), CancellationToken.None);
@@ -967,7 +968,7 @@ public sealed class ConnectorMonitor : IDisposable
             return [];
         var list = new List<ConnectorAlert>();
         if (settings.NotifyCertificateExpiry)
-            list.AddRange(ConnectorCertificateExpiry.Evaluate(ConnectorCertificateExpiry.Collect(snapshot, clientSubject, clientNotAfter), ledger, now));
+            list.AddRange(ConnectorCertificateExpiry.Evaluate(ConnectorCertificateExpiry.Collect(snapshot, clientSubject, clientNotAfter, settings.WatchedCertificates), ledger, now));
         if (settings.NotifyPinStatus)
             list.AddRange(ConnectorPinWatch.Evaluate(snapshot, ledger));
         return list;

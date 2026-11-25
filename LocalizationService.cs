@@ -291,6 +291,18 @@ public static class LocalizationService
         ["Windows-Toasts zu Konnektor, Karten und Updates (Tray-Symbol bleibt unverändert)"] = "Windows toasts for connector, cards and updates (tray icon is unaffected)",
         ["Überwachung, Ereignisse und Verlauf. Zugangsdaten und Home Assistant im Konnektor-Fenster."] = "Monitoring, events and history. Credentials and Home Assistant are in the connector window.",
         ["Prüfe auf neue Version …"] = "Checking for a new version …",
+        ["Allgemein, Benachrichtigungen, Konnektor und Updates"] = "General, notifications, connector and updates",
+        ["Allgemein"] = "General",
+        ["Einstellungen öffnen"] = "Open settings",
+        ["Zertifikat hinzufügen"] = "Add certificate",
+        ["Weiteres Clientsystem-Zertifikat (.cer, .crt, .pem oder .p12) zur Ablaufüberwachung hinzufügen – z. B. von anderen Arbeitsplätzen oder dem Praxisverwaltungssystem"] = "Add another client system certificate (.cer, .crt, .pem or .p12) to expiry monitoring – e.g. from other workstations or the practice management system",
+        ["Ablauf von Konnektor (gSMC-K), SMC-B, HBA, gSMC-KT und Clientsystem-Zertifikaten. Warnstufen: 90, 30 und 7 Tage vor Ablauf."] = "Expiry of connector (gSMC-K), SMC-B, HBA, gSMC-KT and client system certificates. Warning levels: 90, 30 and 7 days before expiry.",
+        ["Hell- oder Dunkelmodus"] = "Light or dark mode",
+        ["Hell- oder Dunkelmodus umschalten"] = "Switch light or dark mode",
+        ["Jetzt abfragen"] = "Query now",
+        ["Konnektor-Bereiche"] = "Connector sections",
+        ["An Home Assistant senden"] = "Send to Home Assistant",
+        ["Home Assistant testen"] = "Test Home Assistant",
     };
 
     /// <summary>

@@ -3,7 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <!-- Light theme defaults (ThemeService.ApplyTheme updates these at runtime) -->
-        <SolidColorBrush x:Key="WindowBackground" Color="#F3F6FB"/>
+        <SolidColorBrush x:Key="WindowBackground" Color="#F1F4F7"/>
+        <SolidColorBrush x:Key="HeaderBackground" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="CardBackground" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="TextMain" Color="#0F172A"/>
         <SolidColorBrush x:Key="TextMuted" Color="#64748B"/>

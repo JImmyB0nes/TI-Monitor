@@ -47,4 +47,13 @@ public sealed class ConnectorWindowCarryOverTests
         Assert.Empty(latest.Cards[1].Certificates);
         Assert.Null(latest.Cards[1].AuthCertificate);
     }
+
+    [Fact]
+    public void Calendar_contains_connector_and_watched_certificates()
+    {
+        var now = new DateTime(2026, 11, 25, 10, 0, 0);
+        var snapshot = new ConnectorSnapshot { ServerCertificateNotAfter = now.AddDays(700) };
+        var watched = new WatchedCertificate { Label = "Empfang", Subject = "CN=cs", NotAfter = now.AddDays(60), Thumbprint = "1111AAAA" };
+        Assert.Equal(2, ConnectorWindow.CalendarEntries(snapshot, null, null, [watched]).Count);
+    }
 }

@@ -35,6 +35,9 @@ public sealed record HomeAssistantInput(
     /// <summary>Rechnername fuer das Lebenszeichen – welcher PC in der Praxis meldet.</summary>
     public string? Machine { get; init; }
 
+    /// <summary>Zusaetzlich beobachtete Clientsystem-Zertifikate (aus den Einstellungen).</summary>
+    public IReadOnlyList<WatchedCertificate> WatchedCertificates { get; init; } = [];
+
     /// <summary>Version der App fuer das Lebenszeichen.</summary>
     public string? AppVersion { get; init; }
 
@@ -167,7 +170,7 @@ public static class HomeAssistantStates
         if (certSource is not null)
         {
             var snapshotForCerts = certSource;
-            var subjects = ConnectorCertificateExpiry.Collect(snapshotForCerts, input.ClientCertificateSubject, input.ClientCertificateNotAfter);
+            var subjects = ConnectorCertificateExpiry.Collect(snapshotForCerts, input.ClientCertificateSubject, input.ClientCertificateNotAfter, input.WatchedCertificates);
             foreach (var subject in subjects)
             {
                 var card = snapshotForCerts.Cards.FirstOrDefault(c => subject.Key.EndsWith(":" + (string.IsNullOrWhiteSpace(c.Iccsn) ? c.CardHandle : c.Iccsn), StringComparison.Ordinal));
@@ -176,6 +179,7 @@ public static class HomeAssistantStates
                     ConnectorCertificateKind.SmcB => "smcb",
                     ConnectorCertificateKind.Hba => "hba",
                     ConnectorCertificateKind.SmcKt => "smckt",
+                    ConnectorCertificateKind.Connector => "konnektor",
                     _ => "clientsystem"
                 };
                 var kindLabel = subject.Kind switch
@@ -183,15 +187,25 @@ public static class HomeAssistantStates
                     ConnectorCertificateKind.SmcB => "SMC-B",
                     ConnectorCertificateKind.Hba => "HBA",
                     ConnectorCertificateKind.SmcKt => "gSMC-KT",
+                    ConnectorCertificateKind.Connector => "Konnektor-Zertifikat",
                     _ => "Clientsystem-Zertifikat"
                 };
-                var suffix = card is null ? "" : "_" + CardSuffix(card);
+                var suffix = card is not null ? "_" + CardSuffix(card)
+                    : subject.Kind == ConnectorCertificateKind.WatchedClientSystem ? "_" + WatchedSuffix(subject.Key)
+                    : "";
                 var days = ConnectorCertificateExpiry.DaysLeft(subject.NotAfter, input.Now);
-                var label = subject.Kind == ConnectorCertificateKind.ClientSystem
+                var label = subject.Kind is ConnectorCertificateKind.ClientSystem or ConnectorCertificateKind.Connector
                     ? $"{kindLabel} Ablauf"
+                    : subject.Kind == ConnectorCertificateKind.WatchedClientSystem
+                    ? $"{kindLabel} {subject.Label} Ablauf"
                     : $"{kindLabel} {Holder(card, snapshotForCerts)} Ablauf".Replace("  ", " ");
                 Add("sensor", $"{kindKey}{suffix}_ablauf", days.ToString(CultureInfo.InvariantCulture),
-                    Attr(label, subject.Kind == ConnectorCertificateKind.ClientSystem ? "mdi:certificate" : "mdi:card-bulleted-outline",
+                    Attr(label, subject.Kind switch
+                        {
+                            ConnectorCertificateKind.Connector => "mdi:server-security",
+                            ConnectorCertificateKind.ClientSystem or ConnectorCertificateKind.WatchedClientSystem => "mdi:certificate",
+                            _ => "mdi:card-bulleted-outline"
+                        },
                         ("unit_of_measurement", "d"),
                         ("state_class", "measurement"),
                         ("gueltig_bis", subject.NotAfter.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
@@ -223,6 +237,13 @@ public static class HomeAssistantStates
         if (slug.Length > 40)
             slug = slug[..40].TrimEnd('_');
         return slug.Length == 0 ? "konnektor" : slug;
+    }
+
+    /// <summary>Kennung eines zusaetzlichen Zertifikats: die ersten acht Zeichen des Fingerprints.</summary>
+    private static string WatchedSuffix(string key)
+    {
+        var thumb = key[(key.IndexOf(':') + 1)..].ToLowerInvariant();
+        return thumb.Length <= 8 ? thumb : thumb[..8];
     }
 
     private static string CardSuffix(ConnectorCard card)
