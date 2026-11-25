@@ -1038,7 +1038,14 @@ public partial class ConnectorWindow : Window
         StatusTitle.Text = title;
         StatusDetail.Text = detail;
         StatusGlyph.Glyph = FluentGlyph(glyph);
-        StatusIconCircle.Background = Brush(statusKey);
+        // Getoente Kachel mit Symbol in der Zustandsfarbe – ein weisses Symbol auf hellem Gruen
+        // bzw. Grau war im Dunkel- bzw. Hellmodus kaum zu erkennen.
+        var neutral = statusKey == "StatusEmpty";
+        // Die Zeile selbst ist schon getoent – die Kachel hebt sich mit der Kartenfarbe davon ab.
+        StatusIconCircle.Background = Brush(neutral ? "ChipBackground" : "CardBackground");
+        StatusIconCircle.BorderBrush = Brush(neutral ? "BorderSubtle" : statusKey + "Border");
+        StatusIconCircle.BorderThickness = new Thickness(1);
+        StatusGlyph.Stroke = Brush(neutral ? "TextMuted" : statusKey);
         StatusBanner.Background = Brush(statusKey + "Surface");
         StatusBanner.BorderBrush = Brush(statusKey + "Border");
     }
@@ -3667,8 +3674,20 @@ public partial class ConnectorWindow : Window
         System.Windows.MessageBox.Show(this, head + extra, L("Konnektor", "Connector"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
-    private System.Windows.Media.Brush Brush(string key) =>
-        TryFindResource(key) as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray;
+    /// <summary>
+    /// Pinsel aus dem Thema. Getoente Varianten ("…Surface", "…Border") gibt es nur fuer die
+    /// Statusfarben – fuer neutrale Schluessel (StatusEmpty, TextMuted) greifen die neutralen
+    /// Flaechen statt eines festen Grau, das in keinem der beiden Modi passt.
+    /// </summary>
+    private System.Windows.Media.Brush Brush(string key)
+    {
+        if (TryFindResource(key) is System.Windows.Media.Brush brush)
+            return brush;
+        var fallback = key.EndsWith("Surface", StringComparison.Ordinal) ? "ChipBackground"
+            : key.EndsWith("Border", StringComparison.Ordinal) ? "BorderSubtle"
+            : "TextMuted";
+        return TryFindResource(fallback) as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.Gray;
+    }
 
     private static string FormatThumbprint(string hex) =>
         string.Join(":", Enumerable.Range(0, hex.Length / 2).Select(i => hex.Substring(i * 2, 2)));

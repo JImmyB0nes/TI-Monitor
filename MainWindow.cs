@@ -44,7 +44,7 @@ public partial class MainWindow : Window
         ShowActivated = false;
         Visibility = Visibility.Hidden;
 
-        _settings = SettingsStore.Load();
+        _settings = App.InitialSettings ?? SettingsStore.Load();
         ToastService.SetNotificationsEnabledProvider(() => _settings.NotificationsEnabled);
 
         CreateTrayIcons();
@@ -78,6 +78,45 @@ public partial class MainWindow : Window
 
         InitializeConnector();
         _updateTimer.Start();
+
+        if (SettingsStore.SaveBlocked)
+            StartSettingsRecovery();
+    }
+
+    /// <summary>
+    /// settings.json war beim Start gesperrt: Hinweis zeigen und im Hintergrund erneut lesen.
+    /// Gelingt das, uebernimmt die App die echten Einstellungen (Konnektor-Zugang, Autostart …).
+    /// </summary>
+    private void StartSettingsRecovery()
+    {
+        ToastService.Show(
+            LocalizationService.Pick("Einstellungen nicht lesbar", "Settings unreadable"),
+            LocalizationService.Pick("settings.json ist gerade gesperrt (z. B. Virenscanner). Die App versucht es weiter und speichert so lange nichts, damit nichts überschrieben wird.",
+                "settings.json is currently locked (e.g. by a virus scanner). The app keeps retrying and saves nothing meanwhile so nothing gets overwritten."),
+            ToastUrgency.Warning);
+        var retry = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        retry.Tick += (_, _) =>
+        {
+            if (_disposed)
+            {
+                retry.Stop();
+                return;
+            }
+            var loaded = SettingsStore.Load();
+            if (SettingsStore.SaveBlocked)
+                return;
+            retry.Stop();
+            LocalizationService.Configure(loaded.Language);
+            ThemeService.ApplyTheme(loaded.DarkMode);
+            AutostartService.SetEnabled(loaded.AutoStart);
+            ApplySettings(loaded, themeChanged: true);
+            ApplyConnectorSettings();
+            ToastService.Show(
+                LocalizationService.Pick("Einstellungen wieder geladen", "Settings loaded again"),
+                LocalizationService.Pick("settings.json ist wieder lesbar – die gespeicherten Einstellungen gelten.", "settings.json is readable again – your saved settings apply."),
+                ToastUrgency.Info);
+        };
+        retry.Start();
     }
 
     // =============================================================

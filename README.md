@@ -161,6 +161,7 @@ Den aktuellen Stand (z. B. „MQTT: 31 Sensoren · 14:02“) zeigt die Fußzeile
 | `sensor.timonitor_<praxis>_konnektor_ablauf` | Resttage des Konnektor-Zertifikats (gSMC-K) |
 | `sensor.timonitor_<praxis>_clientsystem_ablauf` | Resttage Clientsystem-Zertifikat der App |
 | `sensor.timonitor_<praxis>_clientsystem_<id>_ablauf` | Resttage weiterer Clientsystem-Zertifikate (`<id>` = Anfang des Fingerprints) |
+| `sensor.timonitor_<praxis>_firmware` | Firmware des Konnektors (Attribute `hersteller`, `produkt`, `produktcode`, `produkttyp`, `produkttyp_version`, `hardware`) |
 | `sensor.timonitor_<praxis>_letzter_abruf` | Zeitpunkt des letzten Abrufs |
 | `sensor.timonitor_<praxis>_app_lebenszeichen` | letzte Meldung der App (Attribute `rechner`, `version`) |
 

@@ -185,6 +185,7 @@ public sealed class ConnectorMonitor : IDisposable
         }
 
         _runningKey = key;
+        _polledSinceRestart = false;
         _smcbReminderArmed = true;
         _smcbReminderAfterOutage = false;
         _cts = new CancellationTokenSource();
@@ -449,6 +450,7 @@ public sealed class ConnectorMonitor : IDisposable
             _pollGate.Release();
         }
 
+        _polledSinceRestart = true;
         PublishToHomeAssistant(ct);
         Updated?.Invoke();
     }
@@ -485,18 +487,68 @@ public sealed class ConnectorMonitor : IDisposable
         };
 
         // Sendeintervall: nicht jeder Abruf muss raus, und der eigene Takt darf auch zwischen
-        // zwei Abrufen senden.
-        var signature = HomeAssistantPushPolicy.Signature(HomeAssistantStates.Build(input));
+        // zwei Abrufen senden. Ein Fehler beim Aufbereiten darf die Ueberwachung nie stoppen –
+        // dann wird ohne Vergleich gesendet und der Publisher meldet den Fehler selbst.
+        string signature;
+        try
+        {
+            signature = HomeAssistantPushPolicy.Signature(HomeAssistantStates.Build(input));
+        }
+        catch (Exception ex)
+        {
+            App.LogUnhandled("HomeAssistantSignature", ex);
+            signature = Guid.NewGuid().ToString("N");
+        }
+
+        DateTime? previousSent;
+        string? previousSignature;
         lock (_haPushLock)
         {
             if (!HomeAssistantPushPolicy.ShouldSend(settings.HomeAssistantPushMinutes, settings.HomeAssistantPushOnChange,
                     trigger, _haLastSent, _haLastSignature, signature, input.Now))
                 return;
+            previousSent = _haLastSent;
+            previousSignature = _haLastSignature;
+            // Vorlaeufig eintragen, damit ein gleichzeitiger Anlass nicht doppelt sendet.
             _haLastSent = input.Now;
             _haLastSignature = signature;
         }
-        _ = Task.Run(() => HomeAssistantPublisher.PublishAsync(settings, input, ct), CancellationToken.None);
+        _ = Task.Run(async () =>
+        {
+            bool sent;
+            try
+            {
+                sent = await HomeAssistantPublisher.PublishAsync(settings, input, ct);
+            }
+            catch (Exception ex)
+            {
+                App.LogUnhandled("HomeAssistantPublish", ex);
+                sent = false;
+            }
+            if (sent)
+                return;
+            // Nicht gesendet (Fehler, Broker weg, vorheriger Versand haengt noch): nicht als
+            // gesendet verbuchen – sonst bliebe Home Assistant bis zum naechsten Takt veraltet.
+            lock (_haPushLock)
+            {
+                if (_haLastSent == input.Now && string.Equals(_haLastSignature, signature, StringComparison.Ordinal))
+                {
+                    _haLastSent = previousSent;
+                    _haLastSignature = previousSignature;
+                    _haRetryPending = true;
+                }
+            }
+        }, CancellationToken.None);
     }
+
+    /// <summary>Letzter Versand ist gescheitert: der Takt versucht es beim naechsten Durchlauf erneut.</summary>
+    private bool _haRetryPending;
+
+    /// <summary>
+    /// Seit dem letzten Neustart der Ueberwachung schon abgefragt? Vorher sendet der Takt nichts –
+    /// sonst gingen nach einem Konnektorwechsel die Daten des alten Konnektors raus.
+    /// </summary>
+    private volatile bool _polledSinceRestart;
 
     private readonly object _haPushLock = new();
     private DateTime? _haLastSent;
@@ -519,13 +571,21 @@ public sealed class ConnectorMonitor : IDisposable
                 return;
             }
             var settings = _settingsProvider().Connector;
-            if (!settings.HomeAssistantEnabled || settings.HomeAssistantPushMinutes <= 0)
+            if (!settings.HomeAssistantEnabled || !_polledSinceRestart)
+                continue; // noch kein Abruf seit dem Start – nichts Aktuelles zu melden
+            bool retry;
+            lock (_haPushLock)
+            {
+                retry = _haRetryPending;
+                _haRetryPending = false;
+            }
+            if (settings.HomeAssistantPushMinutes <= 0 && !retry)
                 continue;
-            if (LastSnapshot is null && LastError is null)
-                continue; // noch kein einziger Abruf – nichts zu melden
             try
             {
-                PublishToHomeAssistant(ct, HomeAssistantPushPolicy.Trigger.Timer);
+                // Wiederholung nach einem gescheiterten Versand wie ein Abruf behandeln, damit sie
+                // auch ohne eigenen Takt rausgeht.
+                PublishToHomeAssistant(ct, retry ? HomeAssistantPushPolicy.Trigger.Poll : HomeAssistantPushPolicy.Trigger.Timer);
             }
             catch (Exception ex)
             {

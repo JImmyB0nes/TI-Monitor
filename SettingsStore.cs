@@ -97,6 +97,13 @@ public static class SettingsStore
             {
                 Thread.Sleep(200);
             }
+            catch (Exception ex)
+            {
+                // Unerwartet (z. B. Sicherheitsrichtlinie): nicht abstuerzen, aber auch nichts
+                // ueberschreiben – wie bei einer gesperrten Datei.
+                App.LogUnhandled("SettingsLoad", ex);
+                break;
+            }
         }
         if (json is null)
         {
@@ -111,7 +118,7 @@ public static class SettingsStore
             SaveBlocked = false;
             return settings;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or InvalidOperationException)
         {
             // Kaputt statt gesperrt: beiseitelegen, damit nichts verloren geht, dann neu beginnen.
             try
@@ -130,7 +137,10 @@ public static class SettingsStore
     public static void Save(AppSettings settings)
     {
         if (SaveBlocked)
+        {
+            App.LogUnhandled("SettingsSave", new IOException("settings.json war beim Start nicht lesbar – Speichern ausgesetzt, um sie nicht zu überschreiben."));
             return;
+        }
         try
         {
             settings.EnsureDefaults();

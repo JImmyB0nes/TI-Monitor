@@ -134,7 +134,9 @@ public sealed class ConnectorHttpTransport : IConnectorHttpTransport
             {
                 // Konnektor nimmt TCP an, antwortet aber im Handshake nicht: Zeitueberschreitung,
                 // kein TLS-Fehler – sonst sucht der Nutzer bei Zertifikat und Cipher.
-                throw new TimeoutException(ex.Message, ex);
+                throw new TimeoutException(LocalizationService.Pick(
+                    "Zeitüberschreitung bei der Verbindung zum Konnektor.",
+                    "Connection to the connector timed out."), ex);
             }
             catch (Exception ex) when (ex is TlsException or IOException)
             {

@@ -23,6 +23,9 @@ public partial class App : System.Windows.Application
     /// <summary>Actual single-instance mutex name in use (same namespace as the event).</summary>
     public static string MutexName { get; private set; } = PreferredMutexName;
 
+    /// <summary>Beim Start geladene Einstellungen – MainWindow arbeitet auf derselben Instanz.</summary>
+    public static AppSettings? InitialSettings { get; private set; }
+
     /// <summary>Per Autostart (--tray) gestartet: kein Fenster von selbst oeffnen.</summary>
     public static bool StartedInTray { get; private set; }
 
@@ -58,6 +61,7 @@ public partial class App : System.Windows.Application
         StartedInTray = e.Args.Any(arg => string.Equals(arg, "--tray", StringComparison.OrdinalIgnoreCase));
 
         var settings = SettingsStore.Load();
+        InitialSettings = settings;
         LocalizationService.Configure(settings.Language);
         ThemeService.ApplyTheme(settings.DarkMode);
 
@@ -79,7 +83,10 @@ public partial class App : System.Windows.Application
         if (!SettingsStore.Exists)
             SettingsStore.Save(settings);
 
-        AutostartService.SetEnabled(settings.AutoStart);
+        // Nicht lesbare Einstellungen liefern Standardwerte (Autostart aus) – daraus darf nicht
+        // der Autostart-Eintrag des Nutzers geloescht werden.
+        if (!SettingsStore.SaveBlocked)
+            AutostartService.SetEnabled(settings.AutoStart);
 
         _window = new MainWindow();
 
