@@ -28,7 +28,6 @@
 </p>
 
 > [!IMPORTANT]
-> **Kein offizielles gematik-Produkt.** TI-Monitor ist eine unabhängige Community-App von Randy Carter.
 > Die App **liest den Konnektor ausschließlich aus**: keine Kartenfreigabe, keine PIN-Änderung, keine Signatur.
 
 ---
