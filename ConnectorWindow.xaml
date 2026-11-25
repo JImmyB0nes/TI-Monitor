@@ -5,7 +5,7 @@
         Title="Konnektor"
         Width="1180"
         Height="860"
-        MinWidth="880"
+        MinWidth="1060"
         MinHeight="640"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanResizeWithGrip"
@@ -552,7 +552,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- ===================== Kopfzeile: Marke · Bereiche · Aktionen ===================== -->
+        <!-- ===================== Kopfzeile: Marke · Bereiche · Hell/Dunkel ===================== -->
         <Border Grid.Row="0" Background="{DynamicResource HeaderBackground}"
                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="20,9,20,9">
             <DockPanel LastChildFill="True">
@@ -566,43 +566,12 @@
                                Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <TextBlock x:Name="PollInfoText" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
-                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                     <Button x:Name="ThemeToggleButton" Click="ThemeToggle_Click"
-                            Style="{StaticResource IconOnlyButtonStyle}" Width="34" Height="34" Margin="0,0,8,0"
+                            Style="{StaticResource IconOnlyButtonStyle}" Width="34" Height="34" Margin="0"
                             AutomationProperties.Name="Hell- oder Dunkelmodus"
                             ToolTip="Hell- oder Dunkelmodus umschalten">
                         <local:AppIcon x:Name="ThemeToggleIcon" Glyph="&#xE708;" Size="16" Stroke="{DynamicResource TextMuted}"/>
-                    </Button>
-                    <Button x:Name="CopyReportButton" Click="CopyReport_Click"
-                            Style="{StaticResource ToolbarButtonStyle}"
-                            AutomationProperties.Name="Bericht"
-                            ToolTip="Diagnosebericht in die Zwischenablage kopieren">
-                        <StackPanel Orientation="Horizontal">
-                            <local:AppIcon Glyph="&#xE8C8;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
-                                       Stroke="{DynamicResource ButtonForeground}"/>
-                            <TextBlock Text="Bericht"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="OpenSettingsButton" Click="OpenSettings_Click"
-                            Style="{StaticResource ToolbarButtonStyle}"
-                            AutomationProperties.Name="Einstellungen"
-                            ToolTip="Einstellungen öffnen">
-                        <StackPanel Orientation="Horizontal">
-                            <local:AppIcon Glyph="&#xE713;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
-                                       Stroke="{DynamicResource ButtonForeground}"/>
-                            <TextBlock Text="Einstellungen"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="RefreshButton" Click="Refresh_Click"
-                            Style="{StaticResource ToolbarAccentButtonStyle}"
-                            AutomationProperties.Name="Jetzt abfragen" IsDefault="False">
-                        <StackPanel Orientation="Horizontal">
-                            <local:AppIcon Glyph="&#xE72C;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
-                                       Stroke="{DynamicResource AccentButtonForeground}"/>
-                            <TextBlock Text="Jetzt abfragen"/>
-                        </StackPanel>
                     </Button>
                 </StackPanel>
 
@@ -688,6 +657,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Border x:Name="StatusIconCircle"
                             Width="34" Height="34"
@@ -715,6 +685,39 @@
                                    TextWrapping="Wrap"
                                    Margin="0,2,0,0"/>
                     </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <TextBlock x:Name="PollInfoText" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                                       Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <Button x:Name="CopyReportButton" Click="CopyReport_Click"
+                                    Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Bericht"
+                                    ToolTip="Diagnosebericht in die Zwischenablage kopieren">
+                                <StackPanel Orientation="Horizontal">
+                                    <local:AppIcon Glyph="&#xE8C8;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
+                                               Stroke="{DynamicResource ButtonForeground}"/>
+                                    <TextBlock Text="Bericht"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="OpenSettingsButton" Click="OpenSettings_Click"
+                                    Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Einstellungen"
+                                    ToolTip="Einstellungen öffnen">
+                                <StackPanel Orientation="Horizontal">
+                                    <local:AppIcon Glyph="&#xE713;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
+                                               Stroke="{DynamicResource ButtonForeground}"/>
+                                    <TextBlock Text="Einstellungen"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RefreshButton" Click="Refresh_Click"
+                                    Style="{StaticResource ToolbarAccentButtonStyle}"
+                                    AutomationProperties.Name="Jetzt abfragen" IsDefault="False">
+                                <StackPanel Orientation="Horizontal">
+                                    <local:AppIcon Glyph="&#xE72C;" Style="{StaticResource IconStyle}" Size="14" Margin="0,0,8,0"
+                                               Stroke="{DynamicResource AccentButtonForeground}"/>
+                                    <TextBlock Text="Jetzt abfragen"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                 </Grid>
 
                 <!-- Kennzahlen: eine zusammenhaengende Leiste, die Fugen sind der Rahmen. -->
@@ -1241,7 +1244,7 @@
                                             </Border>
                                             <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                                                 <TextBlock Text="Home Assistant" Style="{StaticResource SectionTitleStyle}"/>
-                                                <TextBlock Text="Schickt nach jedem Abruf Erreichbarkeit, VPN TI/SIS, Live-Ereignisse, Karten, Terminals und die Restlaufzeit von SMC-B, HBA, gSMC-KT und Clientsystem-Zertifikat als Sensoren an Home Assistant."
+                                                <TextBlock Text="Schickt Erreichbarkeit, VPN TI/SIS, Live-Ereignisse, Karten, Terminals und die Restlaufzeiten der Zertifikate als Sensoren an Home Assistant – mit jedem Abruf oder in einem eigenen Takt."
                                                            Style="{StaticResource SectionHintStyle}"/>
                                             </StackPanel>
                                         </DockPanel>
@@ -1335,6 +1338,31 @@
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="Entitäten" Style="{StaticResource FieldLabelStyle}"/>
                                                 <TextBlock x:Name="HaEntityPreview" Style="{StaticResource MonoStyle}" Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <!-- Sendeintervall: gilt fuer REST und MQTT -->
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="18"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Senden alle" Style="{StaticResource FieldLabelStyle}"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBox x:Name="HaPushBox" Width="80"
+                                                             ToolTip="Minuten zwischen zwei Sendungen an Home Assistant. 0 = mit jedem Abruf des Konnektors."/>
+                                                    <TextBlock Text="Minuten" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                               Foreground="{DynamicResource TextMuted}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="0 = mit jedem Abruf des Konnektors" Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <CheckBox x:Name="HaPushOnChangeToggle" Content="Änderungen sofort senden"
+                                                          Style="{DynamicResource ThemeAwareCheckBoxStyle}"
+                                                          ToolTip="Ändert sich ein Zustand (VPN, Karte, Status …), wird sofort gesendet statt bis zum nächsten Takt zu warten."/>
+                                                <TextBlock Text="Nur bei eigenem Takt: VPN, Karten oder Status sofort melden"
+                                                           Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"/>
                                             </StackPanel>
                                         </Grid>
                                         <DockPanel Margin="0,16,0,0">

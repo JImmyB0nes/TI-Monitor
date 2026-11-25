@@ -275,6 +275,53 @@ public static class HomeAssistantStates
 }
 
 /// <summary>
+/// Wann gesendet wird (I/O-frei, testbar). Ohne eigenen Takt (0 Minuten) mit jedem Abruf; mit
+/// Takt, sobald er faellig ist – und auf Wunsch sofort, wenn sich ein Zustand geaendert hat.
+/// </summary>
+public static class HomeAssistantPushPolicy
+{
+    public enum Trigger
+    {
+        /// <summary>Abruf bzw. Ereignis des Konnektors hat neue Daten geliefert.</summary>
+        Poll,
+        /// <summary>Eigener Sendetakt.</summary>
+        Timer
+    }
+
+    public static bool ShouldSend(int pushMinutes, bool pushOnChange, Trigger trigger,
+        DateTime? lastSent, string? lastSignature, string signature, DateTime now)
+    {
+        if (pushMinutes <= 0)
+            return trigger == Trigger.Poll; // bisheriges Verhalten: jeder Abruf sendet
+        if (lastSent is null)
+            return true;
+        if (now - lastSent.Value >= TimeSpan.FromMinutes(pushMinutes))
+            return true;
+        return pushOnChange && trigger == Trigger.Poll && !string.Equals(lastSignature, signature, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Inhalt ohne Zeitstempel: Lebenszeichen und letzter Abruf aendern sich jedes Mal und
+    /// zaehlen deshalb nicht als Aenderung.
+    /// </summary>
+    public static string Signature(IEnumerable<HomeAssistantEntity> entities) =>
+        string.Join("\n", entities
+            .Where(e => e.Key is not ("app_lebenszeichen" or "letzter_abruf"))
+            .OrderBy(e => e.EntityId, StringComparer.Ordinal)
+            .Select(e => e.EntityId + "=" + e.State));
+
+    /// <summary>
+    /// MQTT expire_after: dreimal das Sendeintervall, mindestens 15 Minuten – sonst
+    /// meldete Home Assistant Sensoren zwischen zwei Sendungen als veraltet.
+    /// </summary>
+    public static int ExpireAfterSeconds(ConnectorSettings settings)
+    {
+        var minutes = settings.HomeAssistantPushMinutes > 0 ? settings.HomeAssistantPushMinutes : settings.PollMinutes;
+        return Math.Max(900, minutes * 60 * 3);
+    }
+}
+
+/// <summary>
 /// Schickt die Sensoren an Home Assistant (REST-API, Long-Lived Access Token). Fehler werden
 /// nur gemerkt und im Konnektor-Fenster angezeigt – die Ueberwachung selbst laeuft weiter.
 /// </summary>
@@ -559,7 +606,7 @@ public static class HomeAssistantMqtt
                 _cleanupPending = true;
             }
 
-            var expireAfter = Math.Max(900, settings.PollMinutes * 60 * 3);
+            var expireAfter = HomeAssistantPushPolicy.ExpireAfterSeconds(settings);
             var entities = HomeAssistantStates.Build(input);
             var current = new HashSet<string>(StringComparer.Ordinal);
             foreach (var entity in entities)

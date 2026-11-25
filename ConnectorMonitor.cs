@@ -150,6 +150,13 @@ public sealed class ConnectorMonitor : IDisposable
     {
         if (_disposed)
             return;
+        // Einstellungen gespeichert: Home Assistant beim naechsten Anlass sofort bedienen,
+        // nicht erst nach Ablauf des Sendeintervalls.
+        lock (_haPushLock)
+        {
+            _haLastSent = null;
+            _haLastSignature = null;
+        }
         var settings = _settingsProvider().Connector;
         var key = settings.RestartKey;
         if (!force && _loop is not null && string.Equals(key, _runningKey, StringComparison.Ordinal))
@@ -183,6 +190,7 @@ public sealed class ConnectorMonitor : IDisposable
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         _loop = Task.Run(() => LoopAsync(token), token);
+        _ = Task.Run(() => HomeAssistantPushLoopAsync(token), token);
     }
 
     /// <summary>
@@ -449,7 +457,8 @@ public sealed class ConnectorMonitor : IDisposable
     /// Schickt den Stand an Home Assistant, falls eingerichtet. Laeuft neben der Ueberwachung
     /// her – ein langsames oder nicht erreichbares Home Assistant haelt keinen Abruf auf.
     /// </summary>
-    private void PublishToHomeAssistant(CancellationToken ct)
+    private void PublishToHomeAssistant(CancellationToken ct,
+        HomeAssistantPushPolicy.Trigger trigger = HomeAssistantPushPolicy.Trigger.Poll)
     {
         var settings = _settingsProvider().Connector;
         if (!settings.HomeAssistantEnabled)
@@ -474,7 +483,55 @@ public sealed class ConnectorMonitor : IDisposable
             WatchedCertificates = settings.WatchedCertificates,
             LastKnownSnapshot = LastSnapshot
         };
+
+        // Sendeintervall: nicht jeder Abruf muss raus, und der eigene Takt darf auch zwischen
+        // zwei Abrufen senden.
+        var signature = HomeAssistantPushPolicy.Signature(HomeAssistantStates.Build(input));
+        lock (_haPushLock)
+        {
+            if (!HomeAssistantPushPolicy.ShouldSend(settings.HomeAssistantPushMinutes, settings.HomeAssistantPushOnChange,
+                    trigger, _haLastSent, _haLastSignature, signature, input.Now))
+                return;
+            _haLastSent = input.Now;
+            _haLastSignature = signature;
+        }
         _ = Task.Run(() => HomeAssistantPublisher.PublishAsync(settings, input, ct), CancellationToken.None);
+    }
+
+    private readonly object _haPushLock = new();
+    private DateTime? _haLastSent;
+    private string? _haLastSignature;
+
+    /// <summary>
+    /// Eigener Sendetakt fuer Home Assistant. Prueft alle 15 Sekunden, ob gesendet werden muss –
+    /// so greift eine geaenderte Einstellung ohne Neustart der Ueberwachung.
+    /// </summary>
+    private async Task HomeAssistantPushLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(15), ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            var settings = _settingsProvider().Connector;
+            if (!settings.HomeAssistantEnabled || settings.HomeAssistantPushMinutes <= 0)
+                continue;
+            if (LastSnapshot is null && LastError is null)
+                continue; // noch kein einziger Abruf – nichts zu melden
+            try
+            {
+                PublishToHomeAssistant(ct, HomeAssistantPushPolicy.Trigger.Timer);
+            }
+            catch (Exception ex)
+            {
+                App.LogUnhandled("HomeAssistantPush", ex);
+            }
+        }
     }
 
     private static readonly string AppVersionText =

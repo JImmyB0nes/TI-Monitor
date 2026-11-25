@@ -303,6 +303,14 @@ public static class LocalizationService
         ["Konnektor-Bereiche"] = "Connector sections",
         ["An Home Assistant senden"] = "Send to Home Assistant",
         ["Home Assistant testen"] = "Test Home Assistant",
+        ["Senden alle"] = "Send every",
+        ["Minuten"] = "minutes",
+        ["0 = mit jedem Abruf des Konnektors"] = "0 = with every connector poll",
+        ["Minuten zwischen zwei Sendungen an Home Assistant. 0 = mit jedem Abruf des Konnektors."] = "Minutes between two transmissions to Home Assistant. 0 = with every connector poll.",
+        ["Änderungen sofort senden"] = "Send changes immediately",
+        ["Ändert sich ein Zustand (VPN, Karte, Status …), wird sofort gesendet statt bis zum nächsten Takt zu warten."] = "When a state changes (VPN, card, status …), send right away instead of waiting for the next interval.",
+        ["Nur bei eigenem Takt: VPN, Karten oder Status sofort melden"] = "Only with an own interval: report VPN, cards or status right away",
+        ["Schickt Erreichbarkeit, VPN TI/SIS, Live-Ereignisse, Karten, Terminals und die Restlaufzeiten der Zertifikate als Sensoren an Home Assistant – mit jedem Abruf oder in einem eigenen Takt."] = "Sends reachability, VPN TI/SIS, live events, cards, terminals and the remaining validity of certificates as sensors to Home Assistant – with every poll or on its own interval.",
     };
 
     /// <summary>
