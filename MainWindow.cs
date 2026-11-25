@@ -88,41 +88,45 @@ public partial class MainWindow : Window
     {
         var menu = new Forms.ContextMenuStrip();
 
-        var open = new Forms.ToolStripMenuItem(LocalizationService.Pick("Konnektor anzeigen", "Show connector"), null,
+        var open = new Forms.ToolStripMenuItem(LocalizationService.Pick("Konnektor anzeigen", "Show connector"), MenuIcon("\uE968"),
             (_, _) => Dispatcher.Invoke(OpenConnectorWindow));
         open.Font = new Drawing.Font(open.Font, Drawing.FontStyle.Bold);
         menu.Items.Add(open);
-        menu.Items.Add(LocalizationService.Pick("Jetzt abfragen", "Query now"), null, (_, _) => Dispatcher.Invoke(RefreshConnectorNow));
+        menu.Items.Add(LocalizationService.Pick("Jetzt abfragen", "Query now"), MenuIcon("\uE72C"), (_, _) => Dispatcher.Invoke(RefreshConnectorNow));
 
         menu.Items.Add(new Forms.ToolStripSeparator());
 
-        _installUpdateMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Translate("Update installieren"))
+        _installUpdateMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Translate("Update installieren"), MenuIcon("\uE896"))
         {
             Visible = false
         };
         _installUpdateMenuItem.Click += (_, _) => Dispatcher.Invoke(() => _ = InstallAvailableUpdateAsync());
         menu.Items.Add(_installUpdateMenuItem);
-        menu.Items.Add(LocalizationService.Translate("Updates prüfen"), null,
+        menu.Items.Add(LocalizationService.Translate("Updates prüfen"), MenuIcon("\uE9D5"),
             (_, _) => Dispatcher.Invoke(() => _ = CheckForUpdatesAsync(userInitiated: true)));
-        menu.Items.Add(LocalizationService.Translate("Einstellungen…"), null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
-        menu.Items.Add(LocalizationService.Translate("Über TI-Monitor…"), null, (_, _) => Dispatcher.Invoke(ShowAbout));
+        menu.Items.Add(LocalizationService.Translate("Einstellungen…"), MenuIcon("\uE713"), (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
+        menu.Items.Add(LocalizationService.Translate("Über TI-Monitor…"), MenuIcon("\uE946"), (_, _) => Dispatcher.Invoke(ShowAbout));
 
         menu.Items.Add(new Forms.ToolStripSeparator());
 
-        _autostartMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Translate("Autostart: aus"));
+        _autostartMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Translate("Autostart: aus"), MenuIcon("\uE7E8"));
         _autostartMenuItem.Click += (_, _) => ToggleAutostartFromMenu();
         SyncAutostartMenuItem();
         menu.Items.Add(_autostartMenuItem);
 
-        _notificationsMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Translate("Benachrichtigungen: an"));
+        _notificationsMenuItem = new Forms.ToolStripMenuItem(LocalizationService.Translate("Benachrichtigungen: an"), MenuIcon("\uEA8F"));
         _notificationsMenuItem.Click += (_, _) => ToggleNotificationsFromMenu();
         SyncNotificationsMenuItem();
         menu.Items.Add(_notificationsMenuItem);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(LocalizationService.Translate("Beenden"), null, (_, _) => Dispatcher.Invoke(CloseApp));
+        menu.Items.Add(LocalizationService.Translate("Beenden"), MenuIcon("\uF3B1"), (_, _) => Dispatcher.Invoke(CloseApp));
         return menu;
     }
+
+    /// <summary>Linien-Symbol fuers Tray-Menü (dunkles Schiefergrau auf hellem Menü).</summary>
+    private static Drawing.Image? MenuIcon(string glyph) =>
+        AppIcon.RenderBitmap(glyph, 32, System.Windows.Media.Color.FromRgb(51, 65, 85));
 
     private void ToggleAutostartFromMenu()
     {

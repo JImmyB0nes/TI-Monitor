@@ -73,9 +73,19 @@
                         <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
                     </Border.Effect>
                     <StackPanel>
-                        <TextBlock Text="Sprache" Style="{StaticResource SectionHeaderStyle}"/>
-                        <TextBlock Text="Sprache der Oberfläche auswählen"
-                                   Style="{StaticResource SectionHintStyle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <local:AppIcon Glyph="&#xE774;"
+                                       Size="20" Stroke="{DynamicResource TextMain}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Sprache" Style="{StaticResource SectionHeaderStyle}"/>
+                                <TextBlock Text="Sprache der Oberfläche auswählen" Style="{StaticResource SectionHintStyle}"/>
+                            </StackPanel>
+                        </Grid>
                         <RadioButton x:Name="LanguageSystemToggle"
                                      Content="Automatisch (Windows-Systemsprache)"
                                      GroupName="UiLanguage"
@@ -113,9 +123,19 @@
                         <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
                     </Border.Effect>
                     <StackPanel>
-                        <TextBlock Text="Darstellung" Style="{StaticResource SectionHeaderStyle}"/>
-                        <TextBlock Text="Oberfläche der Anwendung"
-                                   Style="{StaticResource SectionHintStyle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <local:AppIcon Glyph="&#xE708;"
+                                       Size="20" Stroke="{DynamicResource TextMain}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Darstellung" Style="{StaticResource SectionHeaderStyle}"/>
+                                <TextBlock Text="Oberfläche der Anwendung" Style="{StaticResource SectionHintStyle}"/>
+                            </StackPanel>
+                        </Grid>
                         <CheckBox x:Name="DarkModeToggle"
                                   Content="Dunkelmodus"
                                   Style="{DynamicResource ThemeAwareCheckBoxStyle}"
@@ -130,9 +150,19 @@
                         <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
                     </Border.Effect>
                     <StackPanel>
-                        <TextBlock Text="Start" Style="{StaticResource SectionHeaderStyle}"/>
-                        <TextBlock Text="Beim Anmelden automatisch starten (mit --tray)"
-                                   Style="{StaticResource SectionHintStyle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <local:AppIcon Glyph="&#xE7E8;"
+                                       Size="20" Stroke="{DynamicResource TextMain}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Start" Style="{StaticResource SectionHeaderStyle}"/>
+                                <TextBlock Text="Beim Anmelden automatisch starten (mit --tray)" Style="{StaticResource SectionHintStyle}"/>
+                            </StackPanel>
+                        </Grid>
                         <CheckBox x:Name="AutoStartToggle"
                                   Content="Autostart"
                                   Style="{DynamicResource ThemeAwareCheckBoxStyle}"
@@ -147,9 +177,19 @@
                         <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.12" Direction="270" Color="#000000"/>
                     </Border.Effect>
                     <StackPanel>
-                        <TextBlock Text="Updates" Style="{StaticResource SectionHeaderStyle}"/>
-                        <TextBlock Text="Beim Start wird automatisch nach einer neuen Version gesucht."
-                                   Style="{StaticResource SectionHintStyle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <local:AppIcon Glyph="&#xE896;"
+                                       Size="20" Stroke="{DynamicResource TextMain}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Updates" Style="{StaticResource SectionHeaderStyle}"/>
+                                <TextBlock Text="Beim Start wird automatisch nach einer neuen Version gesucht." Style="{StaticResource SectionHintStyle}"/>
+                            </StackPanel>
+                        </Grid>
                         <CheckBox x:Name="AutoInstallUpdatesToggle"
                                   Content="Updates automatisch installieren"
                                   Style="{DynamicResource ThemeAwareCheckBoxStyle}"
@@ -178,9 +218,19 @@
                         <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.11" Direction="270" Color="#000000"/>
                     </Border.Effect>
                     <StackPanel>
-                        <TextBlock Text="Benachrichtigungen" Style="{StaticResource SectionHeaderStyle}"/>
-                        <TextBlock Text="Windows-Toasts zu Konnektor, Karten und Updates (Tray-Symbol bleibt unverändert)"
-                                   Style="{StaticResource SectionHintStyle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <local:AppIcon Glyph="&#xEA8F;"
+                                       Size="20" Stroke="{DynamicResource TextMain}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Benachrichtigungen" Style="{StaticResource SectionHeaderStyle}"/>
+                                <TextBlock Text="Windows-Toasts zu Konnektor, Karten und Updates (Tray-Symbol bleibt unverändert)" Style="{StaticResource SectionHintStyle}"/>
+                            </StackPanel>
+                        </Grid>
                         <CheckBox x:Name="NotificationsMasterToggle"
                                   Content="Benachrichtigungen aktiviert"
                                   Style="{DynamicResource ThemeAwareCheckBoxStyle}"

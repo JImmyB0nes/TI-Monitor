@@ -82,6 +82,30 @@ public sealed class AppIcon : Shape
 
     protected override System.Windows.Size ArrangeOverride(System.Windows.Size finalSize) => new(Size, Size);
 
+    /// <summary>
+    /// Selbst zeichnen: Shape legt die gezeichnete Geometrie sonst erst in seinem eigenen
+    /// ArrangeOverride an. Weil Measure/Arrange hier fest auf <see cref="Size"/> stehen, bliebe
+    /// sie leer – und jedes Symbol unsichtbar.
+    /// </summary>
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        var geometry = DefiningGeometry;
+        if (geometry.IsEmpty() || Stroke is null && Fill is null)
+            return;
+        System.Windows.Media.Pen? pen = null;
+        if (Stroke is not null && StrokeThickness > 0)
+        {
+            pen = new System.Windows.Media.Pen(Stroke, StrokeThickness)
+            {
+                StartLineCap = StrokeStartLineCap,
+                EndLineCap = StrokeEndLineCap,
+                LineJoin = StrokeLineJoin
+            };
+            pen.Freeze();
+        }
+        drawingContext.DrawGeometry(Fill, pen, geometry);
+    }
+
     /// <summary>True, wenn fuer den Fluent-Code ein eigenes Symbol existiert.</summary>
     public static bool Has(string glyph) => Paths.ContainsKey(glyph);
 
@@ -171,6 +195,12 @@ public sealed class AppIcon : Shape
     private const string Pen =
         "M17,3 A2.85,2.85 0 1 1 21,7 L7.5,20.5 L2,22 L3.5,16.5 Z";
 
+    private const string Moon = "M21,12.8 A9,9 0 1 1 11.2,3 A7,7 0 0 0 21,12.8 Z";
+    private const string Power = "M12,2 V12 M18.4,6.6 A9,9 0 1 1 5.6,6.6";
+    private const string Download = "M12,3 V15 M7,10 L12,15 L17,10 M5,21 H19";
+    private const string Exit =
+        "M9,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H9 M16,17 L21,12 L16,7 M21,12 H9";
+
     /// <summary>Einmal geparste, eingefrorene Pfade – das Zeichnen klont nur noch.</summary>
     private static readonly Dictionary<string, Geometry> Parsed = new(StringComparer.Ordinal);
 
@@ -214,7 +244,50 @@ public sealed class AppIcon : Shape
         ["\uE90F"] = Sliders,   // Erweitert
         ["\uE777"] = Refresh,   // Vertrauen zuruecksetzen
         ["\uE8F1"] = Bell,      // Abos
+        ["\uE708"] = Moon,      // Darstellung (Dunkelmodus)
+        ["\uE7E8"] = Power,     // Start / Autostart
+        ["\uE896"] = Download,  // Update installieren
+        ["\uF3B1"] = Exit,      // Beenden
     };
+
+    /// <summary>
+    /// Symbol als Bitmap fuer WinForms (Tray-Menü). Gerendert in <paramref name="pixels"/> Pixeln,
+    /// das Menü skaliert es auf die Zeilenhoehe – so bleibt es auch bei 150/200 % scharf.
+    /// </summary>
+    public static System.Drawing.Bitmap? RenderBitmap(string glyph, int pixels, System.Windows.Media.Color color)
+    {
+        try
+        {
+            if (!Paths.TryGetValue(glyph, out var data))
+                return null;
+            var geometry = Geometry.Parse(data).Clone();
+            var scale = pixels / 24.0;
+            geometry.Transform = new ScaleTransform(scale, scale);
+            var brush = new SolidColorBrush(color);
+            var pen = new System.Windows.Media.Pen(brush, 1.9 * scale)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round
+            };
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+                dc.DrawGeometry(null, pen, geometry);
+            var target = new System.Windows.Media.Imaging.RenderTargetBitmap(pixels, pixels, 96, 96, PixelFormats.Pbgra32);
+            target.Render(visual);
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(target));
+            using var stream = new System.IO.MemoryStream();
+            encoder.Save(stream);
+            stream.Position = 0;
+            using var loaded = new System.Drawing.Bitmap(stream);
+            return new System.Drawing.Bitmap(loaded);
+        }
+        catch
+        {
+            return null; // Menü funktioniert auch ohne Symbol
+        }
+    }
 
     /// <summary>Haus-Symbol fuer die Home-Assistant-Anbindung (kein eigener Fluent-Code).</summary>
     public const string HomeGlyph = "home";
