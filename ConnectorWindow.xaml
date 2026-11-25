@@ -865,7 +865,7 @@
                                            Style="{StaticResource PageHintStyle}"/>
                             </StackPanel>
                         </DockPanel>
-                        <WrapPanel x:Name="CertificatesPanel" ItemWidth="300" Margin="0,0,-14,0"/>
+                        <StackPanel x:Name="CertificatesPanel"/>
                         <Border x:Name="CertificatesEmpty" Style="{StaticResource PanelStyle}" Visibility="Collapsed"/>
                     </StackPanel>
                 </ScrollViewer>

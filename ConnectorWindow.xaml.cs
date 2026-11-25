@@ -527,14 +527,34 @@ public partial class ConnectorWindow : Window
             ? L("nicht gepinnt – wird bei der ersten Verbindung abgefragt", "not pinned – you will be asked on first connection")
             : FormatThumbprint(thumbprint);
 
+    /// <summary>
+    /// Clientsystem-Zertifikat aus der P12-Datei der Einstellungen. Ersatz, solange die
+    /// Hintergrundueberwachung (noch) keinen Abruf gemacht hat – sonst fehlte es im Bereich
+    /// Zertifikate, obwohl die Datei laengst eingetragen ist.
+    /// </summary>
+    private string? _clientCertSubject;
+    private DateTime? _clientCertNotAfter;
+
+    private (string? Subject, DateTime? NotAfter) ClientCertificate()
+    {
+        var monitor = _ownerMain.ConnectorMonitor;
+        return monitor.ClientCertificateNotAfter is { } notAfter && notAfter != default
+            ? (monitor.ClientCertificateSubject, notAfter)
+            : (_clientCertSubject, _clientCertNotAfter);
+    }
+
     private void UpdateClientCertInfo(ConnectorSettings s)
     {
+        _clientCertSubject = null;
+        _clientCertNotAfter = null;
         ClientCertInfo.Text = L("Noch kein Client-Zertifikat geladen.", "No client certificate loaded yet.");
         if (string.IsNullOrWhiteSpace(s.ClientCertificatePath) || !File.Exists(s.ClientCertificatePath))
             return;
         try
         {
             var cert = ConnectorClient.LoadClientCertificate(s.ClientCertificatePath, SecretProtector.Unprotect(s.ClientCertificatePasswordProtected));
+            _clientCertSubject = cert.Subject;
+            _clientCertNotAfter = cert.NotAfter;
             ClientCertInfo.Text = L($"Zertifikat: {cert.Subject} · gültig bis {cert.NotAfter:dd.MM.yyyy}",
                                     $"Certificate: {cert.Subject} · valid until {cert.NotAfter:yyyy-MM-dd}");
             if (cert.NotAfter < DateTime.Now.AddDays(30))
@@ -1766,120 +1786,10 @@ public partial class ConnectorWindow : Window
             return;
         CertificatesPanel.Children.Clear();
         var now = DateTime.Now;
-        var any = false;
 
-        // Kachel: oben Kartenart als Etikett, darunter wem die Karte gehoert und welches
-        // Zertifikat gemeint ist. Die grosse Zahl darunter ist die eigentliche Aussage.
-        // Erst sammeln, dann nach Dringlichkeit sortiert zeichnen: was zuerst ablaeuft, steht vorn.
-        var tiles = new List<(string TypeLabel, string Title, string Subtitle, DateTime NotAfter, string Glyph)>();
-        void AddTile(string typeLabel, string title, string subtitle, DateTime notAfter, string glyph = "\uE8C7")
-            => tiles.Add((typeLabel, title, subtitle, notAfter, glyph));
-
-        void RenderTile(string typeLabel, string title, string subtitle, DateTime notAfter, string glyph)
-        {
-            any = true;
-            var daysLeft = ConnectorCertificateExpiry.DaysLeft(notAfter, now);
-            var color = ConnectorCertificateExpiry.BrushKeyFor(daysLeft);
-
-            var body = new StackPanel();
-            var head = new DockPanel();
-            var iconTile = new Border
-            {
-                Width = 38,
-                Height = 38,
-                CornerRadius = new CornerRadius(10),
-                Background = Brush(color + "Surface"),
-                BorderBrush = Brush(color + "Border"),
-                BorderThickness = new Thickness(1),
-                Margin = new Thickness(0, 0, 12, 0),
-                Child = new AppIcon
-                {
-                    Glyph = glyph,
-                    Size = 18,
-                    Stroke = Brush(color),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-            head.Children.Add(iconTile);
-            var type = Badge(typeLabel, null, small: true);
-            type.VerticalAlignment = VerticalAlignment.Top;
-            type.Margin = new Thickness(8, 0, 0, 0);
-            DockPanel.SetDock(type, Dock.Right);
-            head.Children.Add(type);
-            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            names.Children.Add(new TextBlock
-            {
-                Text = title,
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brush("TextMain"),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = title
-            });
-            if (subtitle.Length > 0)
-                names.Children.Add(new TextBlock
-                {
-                    Text = subtitle,
-                    FontSize = 12,
-                    Foreground = Brush("TextMuted"),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    ToolTip = subtitle
-                });
-            head.Children.Add(names);
-            body.Children.Add(head);
-
-            // Resttage groß – die Zahl selbst ist die Information, die Farbe die Warnstufe.
-            var days = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
-            days.Children.Add(new TextBlock
-            {
-                Text = Math.Abs(daysLeft).ToString(CultureInfo.CurrentCulture),
-                FontSize = 28,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = daysLeft <= 30 ? Brush(color) : Brush("TextMain"),
-                VerticalAlignment = VerticalAlignment.Bottom
-            });
-            days.Children.Add(new TextBlock
-            {
-                Text = daysLeft < 0 ? L("Tage abgelaufen", "days expired")
-                    : daysLeft >= 365 ? L($"Tage übrig · ≈ {daysLeft / 365.25:0.#} Jahre", $"days left · ≈ {daysLeft / 365.25:0.#} years")
-                    : L("Tage übrig", "days left"),
-                FontSize = 12,
-                Foreground = Brush("TextMuted"),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(8, 0, 0, 6)
-            });
-            body.Children.Add(days);
-
-            // Kartenzertifikate laufen bis zu fuenf Jahre – auf ein Jahr skaliert waeren alle
-            // Leisten voll und sagten nichts. Fuenf Jahre machen auch 1047 gegen 1460 Tage sichtbar.
-            var pct = Math.Clamp(daysLeft / ConnectorCertificateExpiry.FullScaleDays, 0, 1);
-            var bar = new Grid { Height = 6, Margin = new Thickness(0, 8, 0, 0) };
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(pct, 0.015), GridUnitType.Star) });
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - Math.Max(pct, 0.015), GridUnitType.Star) });
-            var track = new Border { CornerRadius = new CornerRadius(3), Background = Brush("ChipBackground") };
-            Grid.SetColumnSpan(track, 2);
-            bar.Children.Add(track);
-            bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = Brush(color) });
-            body.Children.Add(bar);
-
-            body.Children.Add(new TextBlock
-            {
-                Text = L($"gültig bis {notAfter:dd.MM.yyyy}", $"valid until {notAfter:yyyy-MM-dd}"),
-                FontSize = 12,
-                Foreground = Brush("TextMuted"),
-                Margin = new Thickness(0, 8, 0, 0)
-            });
-
-            var tile = new Border
-            {
-                Style = (Style)FindResource("PanelStyle"),
-                Padding = new Thickness(18, 16, 18, 16),
-                Margin = new Thickness(0, 0, 14, 14),
-                Child = body
-            };
-            CertificatesPanel.Children.Add(tile);
-        }
+        // Erst sammeln, dann nach Dringlichkeit sortiert als Liste zeichnen: was zuerst
+        // ablaeuft, steht oben.
+        var entries = new List<(string TypeLabel, string Title, string Subtitle, DateTime NotAfter, string Glyph)>();
 
         var terminals = IndexTerminals(snapshot);
         foreach (var card in CardOrder(snapshot.Cards))
@@ -1888,27 +1798,134 @@ public partial class ConnectorWindow : Window
                 continue;
             var (typeLabel, title, origin) = CertificateOwner(card, terminals);
             foreach (var cert in card.Certificates.Where(c => c.NotAfter != default))
-                AddTile(typeLabel, title, $"{cert.CertRef} · {origin}", cert.NotAfter);
+                entries.Add((typeLabel, title, $"{cert.CertRef} · {origin}", cert.NotAfter, "\uE8C7"));
             // Ohne gelesene Zertifikate wenigstens das Ablaufdatum aus GetCards zeigen.
             if (card.Certificates.Count == 0 && card.CertificateExpirationDate is { } expiry && expiry != default)
-                AddTile(typeLabel, title, $"{L("Kartenzertifikat", "card certificate")} · {origin}", expiry);
+                entries.Add((typeLabel, title, $"{L("Kartenzertifikat", "card certificate")} · {origin}", expiry, "\uE8C7"));
         }
 
-        var monitor = _ownerMain.ConnectorMonitor;
-        if (monitor.ClientCertificateNotAfter is { } clientNotAfter && clientNotAfter != default)
+        var (clientSubject, clientNotAfter) = ClientCertificate();
+        if (clientNotAfter is { } notAfter && notAfter != default)
         {
-            var subject = string.IsNullOrWhiteSpace(monitor.ClientCertificateSubject) ? "P12" : monitor.ClientCertificateSubject;
+            var subject = string.IsNullOrWhiteSpace(clientSubject) ? "P12" : clientSubject;
             if (subject.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
                 subject = subject[3..].Split(',')[0];
-            AddTile(L("Clientsystem", "Client system"), subject,
-                L("TLS-Zertifikat der App (P12)", "TLS certificate of the app (P12)"), clientNotAfter, "\uEB95");
+            entries.Add((L("Clientsystem", "Client system"), subject,
+                L("TLS-Zertifikat der App (P12)", "TLS certificate of the app (P12)"), notAfter, "\uEB95"));
         }
 
-        foreach (var tile in tiles.OrderBy(t => t.NotAfter))
-            RenderTile(tile.TypeLabel, tile.Title, tile.Subtitle, tile.NotAfter, tile.Glyph);
+        if (entries.Count > 0)
+            CertificatesPanel.Children.Add(RowGroup(entries.OrderBy(e => e.NotAfter)
+                .Select(e => CertificateRow(e.TypeLabel, e.Title, e.Subtitle, e.NotAfter, e.Glyph, now))
+                .ToList()));
 
         if (CertificatesEmpty is not null)
-            CertificatesEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+            CertificatesEmpty.Visibility = entries.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Eine Zeile der Zertifikatsliste: Symbol in der Warnfarbe, Inhaber und Zertifikat,
+    /// Kartenart, dann Resttage mit Ablaufleiste und Datum rechtsbuendig.
+    /// </summary>
+    private UIElement CertificateRow(string typeLabel, string title, string subtitle, DateTime notAfter, string glyph, DateTime now)
+    {
+        var daysLeft = ConnectorCertificateExpiry.DaysLeft(notAfter, now);
+        var color = ConnectorCertificateExpiry.BrushKeyFor(daysLeft);
+
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+
+        var icon = new Border
+        {
+            Width = 34,
+            Height = 34,
+            CornerRadius = new CornerRadius(9),
+            Background = Brush(color + "Surface"),
+            BorderBrush = Brush(color + "Border"),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new AppIcon
+            {
+                Glyph = glyph,
+                Size = 16,
+                Stroke = Brush(color),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        row.Children.Add(icon);
+
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 13.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brush("TextMain"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = title
+        });
+        if (subtitle.Length > 0)
+            names.Children.Add(new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 12,
+                Foreground = Brush("TextMuted"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                ToolTip = subtitle
+            });
+        Grid.SetColumn(names, 1);
+        row.Children.Add(names);
+
+        var type = Badge(typeLabel, null, small: true);
+        type.VerticalAlignment = VerticalAlignment.Center;
+        type.Margin = new Thickness(12, 0, 16, 0);
+        Grid.SetColumn(type, 2);
+        row.Children.Add(type);
+
+        var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var days = new DockPanel();
+        var dateText = new TextBlock
+        {
+            Text = L($"bis {notAfter:dd.MM.yyyy}", $"until {notAfter:yyyy-MM-dd}"),
+            FontSize = 12,
+            Foreground = Brush("TextMuted"),
+            VerticalAlignment = VerticalAlignment.Bottom
+        };
+        DockPanel.SetDock(dateText, Dock.Right);
+        days.Children.Add(dateText);
+        days.Children.Add(new TextBlock
+        {
+            Text = daysLeft < 0
+                ? L($"seit {-daysLeft} Tagen abgelaufen", $"expired {-daysLeft} days ago")
+                : L($"{daysLeft} Tage", $"{daysLeft} days"),
+            FontSize = 13.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = daysLeft <= 30 ? Brush(color) : Brush("TextMain"),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            ToolTip = daysLeft >= 365 ? L($"≈ {daysLeft / 365.25:0.#} Jahre", $"≈ {daysLeft / 365.25:0.#} years") : null
+        });
+        right.Children.Add(days);
+
+        // Kartenzertifikate laufen bis zu fuenf Jahre – auf fuenf Jahre skaliert bleiben auch
+        // 1047 gegen 1460 Tage unterscheidbar.
+        var pct = Math.Max(Math.Clamp(daysLeft / ConnectorCertificateExpiry.FullScaleDays, 0, 1), 0.015);
+        var bar = new Grid { Height = 5, Margin = new Thickness(0, 6, 0, 0) };
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - pct, GridUnitType.Star) });
+        var track = new Border { CornerRadius = new CornerRadius(3), Background = Brush("ChipBackground") };
+        Grid.SetColumnSpan(track, 2);
+        bar.Children.Add(track);
+        bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = Brush(color) });
+        right.Children.Add(bar);
+        Grid.SetColumn(right, 3);
+        row.Children.Add(right);
+
+        return row;
     }
 
     private void RenderEventsSummary()
@@ -3149,7 +3166,8 @@ public partial class ConnectorWindow : Window
         }
 
         var monitor = _ownerMain.ConnectorMonitor;
-        var entries = CalendarEntries(_snapshot, monitor.ClientCertificateSubject, monitor.ClientCertificateNotAfter);
+        var (clientSubject, clientNotAfter) = ClientCertificate();
+        var entries = CalendarEntries(_snapshot, clientSubject, clientNotAfter);
         if (entries.Count == 0)
         {
             ShowWarning(L("Es sind keine Ablaufdaten bekannt. Karte wählen und „Alle Zertifikate lesen“ verwenden.",
