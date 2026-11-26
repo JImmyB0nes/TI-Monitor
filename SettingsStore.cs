@@ -20,6 +20,13 @@ public sealed class AppSettings
     public bool AutoStart { get; set; }
 
     /// <summary>
+    /// Sekunden, die die Ueberwachung nach dem Windows-Autostart wartet (Netz bereit werden
+    /// lassen). Gilt nicht, wenn die App von Hand gestartet wird.
+    /// </summary>
+    [JsonPropertyName("autostartDelaySeconds")]
+    public int AutostartDelaySeconds { get; set; } = StartupDelay.DefaultSeconds;
+
+    /// <summary>
     /// Downloads verified releases and installs them silently after the app closes.
     /// Default is opt-in to keep update control with the user.
     /// </summary>

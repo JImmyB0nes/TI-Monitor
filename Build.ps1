@@ -35,7 +35,7 @@ if (Test-Path .\publish) { Remove-Item .\publish -Recurse -Force }
 dotnet publish TIMonitor.csproj -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
+    -p:EnableCompressionInSingleFile=false `
     @versionArgs `
     -o .\publish
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen." }

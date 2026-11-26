@@ -310,6 +310,10 @@ public static class LocalizationService
         ["Ändert sich ein Zustand (VPN, Karte, Status …), wird sofort gesendet statt bis zum nächsten Takt zu warten."] = "When a state changes (VPN, card, status …), send right away instead of waiting for the next interval.",
         ["Nur bei eigenem Takt: VPN, Karten oder Status sofort melden"] = "Only with an own interval: report VPN, cards or status right away",
         ["Schickt Erreichbarkeit, VPN TI/SIS, Live-Ereignisse, Karten, Terminals und die Restlaufzeiten der Zertifikate als Sensoren an Home Assistant – mit jedem Abruf oder in einem eigenen Takt."] = "Sends reachability, VPN TI/SIS, live events, cards, terminals and the remaining validity of certificates as sensors to Home Assistant – with every poll or on its own interval.",
+        ["Beim Autostart warten"] = "Wait on autostart",
+        ["Sekunden"] = "seconds",
+        ["Sekunden bis zur ersten Abfrage nach dem Windows-Start (0–600). Verhindert Fehlalarme, solange das Netzwerk noch nicht bereit ist."] = "Seconds until the first poll after Windows starts (0–600). Prevents false alarms while the network is not ready yet.",
+        ["Danach wartet die App bei Bedarf noch bis zu 2 Minuten auf das Netzwerk. Gilt nicht beim Start von Hand."] = "After that, the app waits up to 2 more minutes for the network if needed. Does not apply when started manually.",
     };
 
     /// <summary>

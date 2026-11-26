@@ -214,6 +214,16 @@
                                       Style="{DynamicResource ThemeAwareCheckBoxStyle}"
                                       Checked="AutoStartToggle_Changed"
                                       Unchecked="AutoStartToggle_Changed"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="Beim Autostart warten" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMain}" Margin="0,0,10,0"/>
+                                <TextBox x:Name="AutostartDelayBox" Width="64" LostFocus="AutostartDelay_LostFocus"
+                                         ToolTip="Sekunden bis zur ersten Abfrage nach dem Windows-Start (0–600). Verhindert Fehlalarme, solange das Netzwerk noch nicht bereit ist."/>
+                                <TextBlock Text="Sekunden" VerticalAlignment="Center" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource TextMuted}"/>
+                            </StackPanel>
+                            <TextBlock Text="Danach wartet die App bei Bedarf noch bis zu 2 Minuten auf das Netzwerk. Gilt nicht beim Start von Hand."
+                                       Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
                     </StackPanel>
