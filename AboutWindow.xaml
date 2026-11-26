@@ -121,7 +121,7 @@
                 <TextBlock FontSize="12.5"
                            Foreground="{DynamicResource TextMuted}"
                            TextWrapping="Wrap"
-                           Text="Fragen oder Feedback zur Community-App?"/>
+                           Text="Fragen oder Feedback? Gern über die Projektseite."/>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Path Width="16" Height="16"
                           Margin="0,4,7,0"
@@ -146,18 +146,6 @@
                             Style="{StaticResource AboutLinkStyle}"
                             Click="OpenHomepage_Click"
                             ToolTip="Homepage öffnen"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Width="16" Height="16"
-                          Margin="0,4,7,0"
-                          VerticalAlignment="Top"
-                          Stretch="Uniform"
-                          Fill="{DynamicResource TextMuted}"
-                          Data="M1,3 H15 V13 H1 Z M1.5,3.6 L8,8.6 L14.5,3.6"/>
-                    <Button Content="Webmaster@JimmyBones.de"
-                            Style="{StaticResource AboutLinkStyle}"
-                            Click="OpenEmail_Click"
-                            ToolTip="E-Mail schreiben"/>
                 </StackPanel>
             </StackPanel>
         </Border>
