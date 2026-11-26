@@ -133,6 +133,11 @@ und ein Sensor in Home Assistant.
 
 ## Home Assistant
 
+<p align="center">
+  <img src="docs/assets/home-assistant-dashboard.png" alt="Home-Assistant-Dashboard mit den Sensoren von TI-Monitor: Konnektor, VPN TI/SIS, Betriebsfehler, Karten, Terminals, SMC-B-PIN, Zertifikatsabläufe und Kartenstatus" width="360"><br>
+  <sub>Beispiel-Dashboard in Home Assistant mit den Sensoren einer Praxis (Namen geändert)</sub>
+</p>
+
 Voraussetzung ist ein MQTT-Broker (z. B. das Mosquitto-Add-on) mit eingebundener MQTT-Integration.
 Einrichten unter **Verbindung → Home Assistant**:
 
