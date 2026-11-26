@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
         _initializing = true;
         DarkModeToggle.IsChecked = _settings.DarkMode;
         AutoStartToggle.IsChecked = _settings.AutoStart;
+        AutostartDelayBox.Text = _settings.AutostartDelaySeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         AutoInstallUpdatesToggle.IsChecked = _settings.AutoInstallUpdates;
         NotificationsMasterToggle.IsChecked = _settings.NotificationsEnabled;
         SetLanguageSelection(_settings.Language);
@@ -36,6 +37,7 @@ public partial class SettingsWindow : Window
         _initializing = true;
         DarkModeToggle.IsChecked = settings.DarkMode;
         AutoStartToggle.IsChecked = settings.AutoStart;
+        AutostartDelayBox.Text = settings.AutostartDelaySeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         AutoInstallUpdatesToggle.IsChecked = settings.AutoInstallUpdates;
         NotificationsMasterToggle.IsChecked = settings.NotificationsEnabled;
         SetLanguageSelection(settings.Language);
@@ -65,6 +67,20 @@ public partial class SettingsWindow : Window
         _settings.DarkMode = dark;
         SettingsStore.Save(_settings);
         _ownerMain.ApplySettings(_settings, themeChanged: true);
+    }
+
+    private void AutostartDelay_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+            return;
+        var before = _settings.AutostartDelaySeconds;
+        if (int.TryParse(AutostartDelayBox.Text.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+            _settings.AutostartDelaySeconds = Math.Clamp(seconds, 0, StartupDelay.MaxSeconds);
+        AutostartDelayBox.Text = _settings.AutostartDelaySeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (before == _settings.AutostartDelaySeconds)
+            return;
+        SettingsStore.Save(_settings);
+        _ownerMain.ApplySettings(_settings);
     }
 
     private void AutoStartToggle_Changed(object sender, RoutedEventArgs e)

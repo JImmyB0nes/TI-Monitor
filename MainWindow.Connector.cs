@@ -19,10 +19,18 @@ public partial class MainWindow
         return monitor;
     }
 
+    private System.Windows.Threading.DispatcherTimer? _startupDelayTimer;
+
     private void InitializeConnector()
     {
-        ConnectorMonitor.Restart();
-        UpdateTrayStatus();
+        var delay = StartupDelay.For(App.StartedInTray, _settings.AutostartDelaySeconds);
+        if (delay > TimeSpan.Zero && ConnectorTrayState.IsSetUp(_settings.Connector))
+            StartMonitoringDelayed(delay);
+        else
+        {
+            ConnectorMonitor.Restart();
+            UpdateTrayStatus();
+        }
 
         // Ohne Einrichtung gibt es nichts zu ueberwachen – gleich die Einrichtung zeigen,
         // sonst sitzt nach der Installation nur ein graues Symbol im Infobereich.
@@ -30,9 +38,52 @@ public partial class MainWindow
             Dispatcher.BeginInvoke(OpenConnectorWindow, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
+    /// <summary>
+    /// Autostart: erst nach der Wartezeit und mit Netzwerk abfragen. Das Tray-Symbol zeigt
+    /// derweil, wann es losgeht; "Jetzt abfragen" startet sofort.
+    /// </summary>
+    private void StartMonitoringDelayed(TimeSpan delay)
+    {
+        var started = DateTime.Now;
+        _startupDelayTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _startupDelayTimer.Tick += (_, _) =>
+        {
+            if (_disposed)
+            {
+                CancelStartupDelay();
+                return;
+            }
+            var elapsed = DateTime.Now - started;
+            var network = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
+            if (StartupDelay.ReadyToStart(elapsed, delay, network))
+            {
+                CancelStartupDelay();
+                ConnectorMonitor.Restart();
+                UpdateTrayStatus();
+                return;
+            }
+            var remaining = delay - elapsed;
+            SetTrayStatus(_trayIconNeutral, remaining > TimeSpan.Zero
+                ? LocalizationService.Pick($"TI-Monitor – Überwachung startet in {Math.Ceiling(remaining.TotalSeconds)} s",
+                    $"TI-Monitor – monitoring starts in {Math.Ceiling(remaining.TotalSeconds)} s")
+                : LocalizationService.Pick("TI-Monitor – wartet auf Netzwerk …", "TI-Monitor – waiting for network …"));
+        };
+        _startupDelayTimer.Start();
+        SetTrayStatus(_trayIconNeutral, LocalizationService.Pick($"TI-Monitor – Überwachung startet in {Math.Ceiling(delay.TotalSeconds)} s",
+            $"TI-Monitor – monitoring starts in {Math.Ceiling(delay.TotalSeconds)} s"));
+    }
+
+    /// <summary>Wartezeit beenden (Start, "Jetzt abfragen", neue Einstellungen, Beenden).</summary>
+    private void CancelStartupDelay()
+    {
+        _startupDelayTimer?.Stop();
+        _startupDelayTimer = null;
+    }
+
     /// <summary>Nach Änderung der Konnektor-Einstellungen: Überwachung neu starten.</summary>
     public void ApplyConnectorSettings()
     {
+        CancelStartupDelay();
         ConnectorMonitor.Restart();
         UpdateTrayStatus();
         _settingsWindow?.SyncFrom(_settings);
@@ -40,6 +91,7 @@ public partial class MainWindow
 
     private void RefreshConnectorNow()
     {
+        CancelStartupDelay();
         ConnectorMonitor.PollNow();
         UpdateTrayStatus();
     }
@@ -131,6 +183,7 @@ public partial class MainWindow
 
     private void DisposeConnector()
     {
+        CancelStartupDelay();
         try { _connectorMonitor?.Dispose(); } catch { /* ignore */ }
         try { _connectorWindow?.Close(); } catch { /* ignore */ }
     }

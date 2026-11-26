@@ -25,10 +25,17 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <EnableMsixTooling>true</EnableMsixTooling>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Nicht vorkomprimieren: Inno Setup komprimiert mit LZMA deutlich besser als die
+         Single-File-Kompression – eine schon komprimierte EXE kann es kaum noch verkleinern. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <!-- Nur die Sprachen der Oberflaeche: keine Ressourcen-DLLs fuer weitere Sprachen. -->
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <!-- Nur die Foundation-Komponente: sie enthaelt die Toast-Benachrichtigungen
+         (Microsoft.Windows.AppNotifications), das Einzige, was die App aus dem Windows App SDK
+         nutzt. Das Gesamtpaket zoege WinUI, KI, Widgets, Suche usw. mit (~50 MB). -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.0" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
   <ItemGroup>

@@ -76,7 +76,7 @@
 | 📈 | **14-Tage-Verlauf** – Erreichbarkeit, VPN, SMC-B und HBA als Tageskacheln mit Stundenansicht |
 | 📅 | **Ablaufkalender** – alle Zertifikatstermine als `.ics` für Outlook, mit Erinnerungen |
 | ⬇️ | **Updates** – Releases von diesem Forgejo, SHA-256-geprüft, optional still installiert |
-| 🚀 | **Autostart** – startet bei der Anmeldung still im Tray |
+| 🚀 | **Autostart** – startet bei der Anmeldung still im Tray; die Überwachung wartet einstellbar (Standard 45 s) und bei Bedarf aufs Netzwerk, damit es keine Fehlalarme gibt |
 | 🌗 | **Hell & Dunkel, Deutsch & Englisch** |
 
 **Bedienung:** Ein Linksklick aufs Tray-Symbol öffnet den Leitstand. Das Rechtsklick-Menü bietet
