@@ -36,15 +36,15 @@ public static class UpdateService
         ex is OperationCanceledException && !callerToken.IsCancellationRequested;
 
     public const long MaxInstallerBytes = 500L * 1024 * 1024;
-    /// <summary>Forgejo-Server, auf dem die Releases liegen.</summary>
-    public const string ReleaseHost = "git.jimmybones.de";
+    /// <summary>GitHub ist die Quelle für Releases (Forgejo spiegelt nur Branches/Tags).</summary>
+    public const string ReleaseHost = "github.com";
 
     /// <summary>Projektseite (Über-Fenster, Release-Seite).</summary>
-    public const string ProjectUrl = "https://" + ReleaseHost + "/jimmybones/TI-Monitor";
+    public const string ProjectUrl = "https://github.com/JImmyB0nes/TI-Monitor";
 
-    /// <summary>Forgejo-API: neuestes Release ohne Entwürfe und Vorabversionen.</summary>
+    /// <summary>GitHub-API: neuestes Release ohne Entwürfe und Vorabversionen.</summary>
     private const string LatestReleaseUrl =
-        "https://" + ReleaseHost + "/api/v1/repos/jimmybones/TI-Monitor/releases/latest";
+        "https://api.github.com/repos/JImmyB0nes/TI-Monitor/releases/latest";
 
     private static readonly HttpClient Client = CreateClient();
     private static readonly HttpClient DownloadClient = CreateDownloadClient();
@@ -362,8 +362,18 @@ public static class UpdateService
         return IsAllowedUpdateHost(uri.Host);
     }
 
+    private static readonly HashSet<string> AllowedUpdateHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "github.com",
+        "www.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com"
+    };
+
     private static bool IsAllowedUpdateHost(string host) =>
-        string.Equals(host, ReleaseHost, StringComparison.OrdinalIgnoreCase);
+        AllowedUpdateHosts.Contains(host) ||
+        host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
 
     private static string? FindSetupDownload(JsonElement release)
     {

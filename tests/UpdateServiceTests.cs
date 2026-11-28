@@ -35,11 +35,11 @@ public sealed class UpdateServiceTests
     }
 
     [Theory]
-    [InlineData("https://git.jimmybones.de/jimmybones/TI-Monitor/releases/download/v1.0.0/TIMonitor-1.0.0-Setup.exe", true)]
-    [InlineData("http://git.jimmybones.de/jimmybones/TI-Monitor/releases/download/v1.0.0/TIMonitor-1.0.0-Setup.exe", false)]
-    [InlineData("https://github.com/x/y/releases/download/v1.0.0/TIMonitor-1.0.0-Setup.exe", false)]
-    [InlineData("https://git.jimmybones.de.evil.example/TIMonitor-1.0.0-Setup.exe", false)]
-    [InlineData("https://git.jimmybones.de/jimmybones/TI-Monitor/releases/tag/v1.0.0", false)]
-    public void Setup_downloads_are_only_accepted_from_the_forgejo_server(string url, bool expected) =>
+    [InlineData("https://github.com/JImmyB0nes/TI-Monitor/releases/download/v1.0.0/TIMonitor-1.0.0-Setup.exe", true)]
+    [InlineData("https://objects.githubusercontent.com/github-production-release-asset-2e65be/123/TIMonitor-1.0.0-Setup.exe", true)]
+    [InlineData("http://github.com/JImmyB0nes/TI-Monitor/releases/download/v1.0.0/TIMonitor-1.0.0-Setup.exe", false)]
+    [InlineData("https://github.com.evil.example/TIMonitor-1.0.0-Setup.exe", false)]
+    [InlineData("https://github.com/JImmyB0nes/TI-Monitor/releases/tag/v1.0.0", false)]
+    public void Setup_downloads_are_only_accepted_from_github_hosts(string url, bool expected) =>
         Assert.Equal(expected, UpdateService.IsSetupDownloadUrl(url));
 }
