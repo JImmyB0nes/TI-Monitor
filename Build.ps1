@@ -53,6 +53,17 @@ if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen." }
 
 Write-Host "App: $(Join-Path $PWD 'publish\TIMonitor.exe')" -ForegroundColor Green
 
+# Pruefen, dass im Publish-Ordner nur die App selbst liegt. Testausgaben unter tests\bin und
+# tests\obj wurden vom SDK-Standard-Inhaltsschema sonst als Content-Inhalte der App gelesen
+# und wanderten so in die Single-File-EXE und in den Installer.
+$erwartet = 'TIMonitor.exe', 'TIMonitor.pdb', 'TIMonitor.ico'
+$publishRoot = (Resolve-Path .\publish).Path
+$zuviel = @(Get-ChildItem .\publish -Recurse | Where-Object { $_.PSIsContainer -or $_.Name -notin $erwartet })
+if ($zuviel) {
+    $liste = ($zuviel | ForEach-Object { $_.FullName.Substring($publishRoot.Length + 1) }) -join ', '
+    throw "Publish-Ordner enthaelt unerwartete Eintraege (erwartet nur: $($erwartet -join ', ')): $liste"
+}
+
 if (-not $Installer) { return }
 
 if (-not $Version) {
