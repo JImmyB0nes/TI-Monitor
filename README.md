@@ -72,6 +72,7 @@
 | ⚡ | **Live-Ereignisse** – per CETP-Abo kommt „Karte gesteckt/gezogen“ und „Terminal verbunden/getrennt“ sofort statt erst beim nächsten Abruf |
 | 🔔 | **Windows-Toasts** – Konnektor nicht erreichbar, VPN offline, SMC-B nicht freigeschaltet, PIN gesperrt, Zertifikatsablauf 90/30/7 Tage; Hinweise im Fenster lassen sich per ✕ ausblenden |
 | 🏠 | **Home Assistant** – MQTT-Discovery mit einem Gerät je Praxis, festen Sensoren und *Last Will* („nicht verfügbar“, wenn der PC aus ist) |
+| 🧩 | **Dashboard-Karten** – **TI-Monitor** für eine Praxis und **TI-Monitor Praxen** als Liste, per [HACS](#home-assistant) installierbar |
 | 📜 | **Zertifikate** – inklusive Konnektor-Laufzeit (gSMC-K) und weiterer Clientsystem-Zertifikate, die du selbst hinterlegst |
 | 📈 | **14-Tage-Verlauf** – Erreichbarkeit, VPN, SMC-B und HBA als Tageskacheln mit Stundenansicht |
 | 📅 | **Ablaufkalender** – alle Zertifikatstermine als `.ics` für Outlook, mit Erinnerungen |
@@ -134,8 +135,24 @@ und ein Sensor in Home Assistant.
 ## Home Assistant
 
 <p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=JImmyB0nes&repository=TI-Monitor&category=plugin"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Home Assistant öffnen und das Repository im Home Assistant Community Store hinzufügen"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/karte-praxen-dunkel.png" alt="Karte TI-Monitor Praxen im Dunkelmodus: vier Praxen, die schlechteste zuerst, mit TI, SIS, SMC-B und dem nächsten Zertifikat" width="720"><br>
+  <sub><b>TI-Monitor Praxen</b> · alle Praxen in einer Liste, die schlechteste zuerst</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/karte-uebersicht-dunkel.png" alt="Karte TI-Monitor im Dunkelmodus für eine Praxis: Konnektor, VPN, Karten, Terminals, SMC-B-PIN, Zertifikate und System" width="400"><br>
+  <sub><b>TI-Monitor</b> · eine Praxis. In den Einstellungen setzt du einen Haken je Entität.</sub>
+</p>
+
+Beide Karten kommen mit einer Installation. Im Dialog **Karte hinzufügen** heißen sie **TI-Monitor** und **TI-Monitor Praxen**. In HACS die Version **main** wählen. Hellmodus und Einrichtung: [Dashboard-Karten](homeassistant/ti-monitor-card/README.md).
+
+<p align="center">
   <img src="docs/assets/home-assistant-dashboard.png" alt="Home-Assistant-Dashboard mit den Sensoren von TI-Monitor: Konnektor, VPN TI/SIS, Betriebsfehler, Karten, Terminals, SMC-B-PIN, Zertifikatsabläufe und Kartenstatus" width="360"><br>
-  <sub>Beispiel-Dashboard in Home Assistant mit den Sensoren einer Praxis (Namen geändert)</sub>
+  <sub>Dieselben Werte auch als einzelne Sensoren (Namen geändert)</sub>
 </p>
 
 Voraussetzung ist ein MQTT-Broker (z. B. das Mosquitto-Add-on) mit eingebundener MQTT-Integration.
