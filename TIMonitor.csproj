@@ -14,10 +14,10 @@
     <Company>Randy Carter</Company>
     <Authors>Randy Carter</Authors>
     <Copyright>© 2026 Randy Carter</Copyright>
-    <Version>1.3.1</Version>
-    <FileVersion>1.3.1.0</FileVersion>
-    <AssemblyVersion>1.3.1.0</AssemblyVersion>
-    <InformationalVersion>1.3.1</InformationalVersion>
+    <Version>1.3.2</Version>
+    <FileVersion>1.3.2.0</FileVersion>
+    <AssemblyVersion>1.3.2.0</AssemblyVersion>
+    <InformationalVersion>1.3.2</InformationalVersion>
     <ApplicationIcon>TIMonitor.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -48,6 +48,14 @@
     <Resource Include="TIMonitor.ico" />
     <Resource Include="docs\assets\app-icon-128.png" />
     <Compile Remove="tests\**\*.cs" />
+    <!-- Ohne diese Zeilen liest das SDK-Standard-Inhaltsschema (None **/*) nach dem
+         Testlauf die Testausgaben unter tests\bin und tests\obj als Content-Inhalte der
+         App ein. Mit IncludeAllContentForSelfExtract=true wachsen sie in die Single-File-EXE
+         (+59 MB) und ueber recursesubdirs zusaetzlich in den Installer. Der Fehler war
+         erst sichtbar, seit Build.ps1 vor dem Publish die Testsuite faehrt. -->
+    <None Remove="tests\**\*;tests\**" />
+    <Content Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
   </ItemGroup>
   <Target Name="CopyIconBesideOutput" AfterTargets="Build">
     <Copy SourceFiles="$(MSBuildProjectDirectory)\TIMonitor.ico"
