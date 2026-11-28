@@ -7,20 +7,20 @@ param(
     [string]$Notes = ""
 )
 
-# Baut TI-Monitor, erstellt den Installer und veröffentlicht beides als Release auf Forgejo.
-# Die App sucht Updates genau dort (git.jimmybones.de/jimmybones/TI-Monitor, "latest").
+# Baut TI-Monitor, erstellt den Installer und veröffentlicht beides als Release auf GitHub.
+# Die App sucht Updates genau dort (api.github.com/repos/JImmyB0nes/TI-Monitor, "latest").
+# Forgejo ist nur noch Pull-Mirror und spiegelt keine Releases.
 #
-# Voraussetzung: Umgebungsvariable FORGEJO_TOKEN mit einem Zugriffstoken (Bereich
-# "write:repository"), angelegt unter Forgejo → Einstellungen → Anwendungen.
+# Voraussetzung: Umgebungsvariable GITHUB_TOKEN mit einem Zugriffstoken (Bereich
+# "repo"), angelegt unter GitHub → Einstellungen → Entwickler → Tokens.
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-$server = "https://git.jimmybones.de"
-$repo = "jimmybones/TI-Monitor"
+$api = "https://api.github.com/repos/JImmyB0nes/TI-Monitor"
 
-if (-not $env:FORGEJO_TOKEN) {
-    throw "FORGEJO_TOKEN ist nicht gesetzt."
+if (-not $env:GITHUB_TOKEN) {
+    throw "GITHUB_TOKEN ist nicht gesetzt."
 }
 
 $Version = $Version.TrimStart('v')
@@ -33,11 +33,8 @@ if (git status --porcelain) {
 
 & "$PSScriptRoot\Build.ps1" -Version $Version -Installer
 
-$headers = @{ Authorization = "token $env:FORGEJO_TOKEN" }
-$api = "$server/api/v1/repos/$repo"
-
 git tag -a $tag -m "TI-Monitor $tag"
-git push origin $tag
+git push github $tag
 if ($LASTEXITCODE -ne 0) { throw "Tag konnte nicht gepusht werden." }
 
 $body = @"
@@ -49,21 +46,26 @@ $body = @"
 $Notes
 "@
 
+$headers = @{ Authorization = "token $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json' }
 $release = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body (
     @{
-        tag_name   = $tag
-        name       = "TI-Monitor $tag"
-        body       = $body
-        draft      = $false
-        prerelease = $prerelease
+        tag_name         = $tag
+        name             = "TI-Monitor $tag"
+        body             = $body
+        draft            = $false
+        prerelease       = $prerelease
+        target_commitish = "main"
     } | ConvertTo-Json)
 
+# GitHub erwartet den Asset-Upload gegen die upload_url der Release-Antwort.
+$uploadBase = $release.upload_url -replace '\{.*$', ''
 foreach ($file in @("installer-out\TIMonitor-$Version-Setup.exe", "installer-out\checksums.txt")) {
     $name = Split-Path $file -Leaf
     Write-Host "Lade $name hoch …"
-    $form = @{ attachment = Get-Item $file }
-    Invoke-RestMethod -Method Post -Uri "$api/releases/$($release.id)/assets?name=$([uri]::EscapeDataString($name))" `
-        -Headers $headers -Form $form | Out-Null
+    $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $file))
+    $uploadHeaders = @{ Authorization = "token $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json' }
+    Invoke-RestMethod -Method Post -Uri "$uploadBase$name" -Headers $uploadHeaders `
+        -ContentType 'application/octet-stream' -Body $bytes | Out-Null
 }
 
-Write-Host "Fertig: $server/$repo/releases/tag/$tag" -ForegroundColor Green
+Write-Host "Fertig: https://github.com/JImmyB0nes/TI-Monitor/releases/tag/$tag" -ForegroundColor Green
