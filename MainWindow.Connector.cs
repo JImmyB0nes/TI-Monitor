@@ -21,11 +21,13 @@ public partial class MainWindow
 
     private System.Windows.Threading.DispatcherTimer? _startupDelayTimer;
 
+    /// <summary>Monotonischer Beginn der Wartezeit in Ticks (Environment.TickCount64).</summary>
+    private long _startupDelayStartTick;
+
     private void InitializeConnector()
     {
-        var delay = StartupDelay.For(App.StartedInTray, _settings.AutostartDelaySeconds);
-        if (delay > TimeSpan.Zero && ConnectorTrayState.IsSetUp(_settings.Connector))
-            StartMonitoringDelayed(delay);
+        if (StartupDelay.SecondsOf(App.StartedInTray, _settings.AutostartDelaySeconds) > 0 && ConnectorTrayState.IsSetUp(_settings.Connector))
+            StartMonitoringDelayed();
         else
         {
             ConnectorMonitor.Restart();
@@ -41,10 +43,18 @@ public partial class MainWindow
     /// <summary>
     /// Autostart: erst nach der Wartezeit und mit Netzwerk abfragen. Das Tray-Symbol zeigt
     /// derweil, wann es losgeht; "Jetzt abfragen" startet sofort.
+    ///
+    /// Die Wartezeit wird in jedem Takt neu aus den Einstellungen geholt und die verstrichene
+    /// Zeit monotonisch gemessen. Zwei fruehere Schwachstellen sind damit behoben:
+    /// 1. "DateTime.Now" – nach dem Boot stellt die Windows-Zeitsynchronisation die Wall-Clock
+    ///    haeufig erst nachtraeglich um; der Countdown waere dann schlicht falsch.
+    /// 2. Der geschlossene Wert – wer die Wartezeit mitten im Countdown aenderte, wartete bis
+    ///    zum naechsten Neustart weiter nach dem alten Wert. Jetzt gilt die Eingabe binnen
+    ///    einer Sekunde.
     /// </summary>
-    private void StartMonitoringDelayed(TimeSpan delay)
+    private void StartMonitoringDelayed()
     {
-        var started = DateTime.Now;
+        _startupDelayStartTick = Environment.TickCount64;
         _startupDelayTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _startupDelayTimer.Tick += (_, _) =>
         {
@@ -53,24 +63,58 @@ public partial class MainWindow
                 CancelStartupDelay();
                 return;
             }
-            var elapsed = DateTime.Now - started;
+            var elapsed = ElapsedStartupDelay();
             var network = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
-            if (StartupDelay.ReadyToStart(elapsed, delay, network))
+            if (StartupDelay.ReadyToStart(elapsed, CurrentStartupDelay(), network))
             {
                 CancelStartupDelay();
                 ConnectorMonitor.Restart();
                 UpdateTrayStatus();
                 return;
             }
-            var remaining = delay - elapsed;
-            SetTrayStatus(_trayIconNeutral, remaining > TimeSpan.Zero
-                ? LocalizationService.Pick($"TI-Monitor – Überwachung startet in {Math.Ceiling(remaining.TotalSeconds)} s",
-                    $"TI-Monitor – monitoring starts in {Math.Ceiling(remaining.TotalSeconds)} s")
-                : LocalizationService.Pick("TI-Monitor – wartet auf Netzwerk …", "TI-Monitor – waiting for network …"));
+            ShowStartupDelayTray(elapsed);
         };
         _startupDelayTimer.Start();
-        SetTrayStatus(_trayIconNeutral, LocalizationService.Pick($"TI-Monitor – Überwachung startet in {Math.Ceiling(delay.TotalSeconds)} s",
-            $"TI-Monitor – monitoring starts in {Math.Ceiling(delay.TotalSeconds)} s"));
+        ShowStartupDelayTray(TimeSpan.Zero);
+    }
+
+    /// <summary>Die gerade geltende Wartezeit, je nach Startart und Einstellungen.</summary>
+    private TimeSpan CurrentStartupDelay() =>
+        StartupDelay.For(App.StartedInTray, _settings.AutostartDelaySeconds);
+
+    /// <summary>Verstrichene Zeit seit Beginn der Wartezeit – monotonisch, unabhaengig von der Uhrzeit.</summary>
+    private TimeSpan ElapsedStartupDelay() =>
+        StartupDelay.ElapsedSince(_startupDelayStartTick, Environment.TickCount64);
+
+    /// <summary>
+    /// Einstellungen wurden gespeichert: laeuft gerade die Wartezeit, richtet sie sich neu aus.
+    /// Bei 0 Sekunden geht es ohne naechsten Takt sofort los – sonst gilt die neue Vorgabe
+    /// spaetestens nach einer Sekunde, weil der Takt die Wartezeit ohnehin jedes Mal neu liest.
+    /// </summary>
+    private void RefreshStartupDelay()
+    {
+        if (_startupDelayTimer is null)
+            return;
+
+        if (StartupDelay.ShouldStartRightAway(App.StartedInTray, _settings.AutostartDelaySeconds))
+        {
+            CancelStartupDelay();
+            ConnectorMonitor.Restart();
+            UpdateTrayStatus();
+            return;
+        }
+
+        ShowStartupDelayTray(ElapsedStartupDelay());
+    }
+
+    /// <summary>Tray-Hinweis fuer die laufende Wartezeit: Countdown oder Netzwerkwaiting.</summary>
+    private void ShowStartupDelayTray(TimeSpan elapsed)
+    {
+        var remaining = CurrentStartupDelay() - elapsed;
+        SetTrayStatus(_trayIconNeutral, remaining > TimeSpan.Zero
+            ? LocalizationService.Pick($"TI-Monitor – Überwachung startet in {Math.Ceiling(remaining.TotalSeconds)} s",
+                $"TI-Monitor – monitoring starts in {Math.Ceiling(remaining.TotalSeconds)} s")
+            : LocalizationService.Pick("TI-Monitor – wartet auf Netzwerk …", "TI-Monitor – waiting for network …"));
     }
 
     /// <summary>Wartezeit beenden (Start, "Jetzt abfragen", neue Einstellungen, Beenden).</summary>

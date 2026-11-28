@@ -2,7 +2,9 @@ param(
     # Versionsnummer, z. B. 1.0.0 oder 1.1.0-beta.1. Leer: Version aus TIMonitor.csproj.
     [string]$Version = "",
     # Zusätzlich den Inno-Setup-Installer und checksums.txt erzeugen.
-    [switch]$Installer
+    [switch]$Installer,
+    # Tests auslassen (nur fuer Express-Prueflaeufe; Release.ps1 prueft immer mit).
+    [switch]$SkipTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +14,15 @@ Write-Host "=== TI-Monitor Build ===" -ForegroundColor Cyan
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw "dotnet wurde nicht gefunden. Bitte das .NET 10 SDK installieren."
+}
+
+# Vor jedem Bau erst die Testsuite. Der Release-Prozess war schon durch, als die Tests
+# kaputt gingen – genau das soll dieser Schritt verhindern. Er faehrt vor dem Publish,
+# weil er die Applikations-Assembly nur braucht, wie sie auch im Produkt landet.
+if (-not $SkipTests) {
+    Write-Host "--- Tests ---" -ForegroundColor Cyan
+    dotnet test tests\TIMonitor.Tests.csproj -v q --nologo
+    if ($LASTEXITCODE -ne 0) { throw "Tests fehlgeschlagen. Bitte zuerst beheben, ehe gebaut wird." }
 }
 
 $versionArgs = @()

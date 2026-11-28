@@ -291,6 +291,9 @@ public partial class MainWindow : Window
         _settings = settings;
         SyncAutostartMenuItem();
         SyncNotificationsMenuItem();
+        // Laeuft gerade die Autostart-Wartezeit, gilt die neue Sekundenzahl ab sofort –
+        // sonst wirke eine Eingabe erst beim naechsten Neustart.
+        RefreshStartupDelay();
         if (themeChanged)
             _connectorWindow?.ApplyThemeRefresh();
         _settingsWindow?.SyncFrom(_settings);
