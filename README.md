@@ -227,15 +227,19 @@ Voraussetzungen: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0
 .\Build.ps1
 
 # bauen, Installer und checksums.txt -> installer-out\
-.\Build.ps1 -Version 1.3.0 -Installer
+.\Build.ps1 -Version 1.3.1 -Installer
 
 # Tests
 dotnet test tests\TIMonitor.Tests.csproj
 
 # Release auf Forgejo: Tag, Build, Release, Installer und Prüfsumme
 $env:FORGEJO_TOKEN = "<Zugriffstoken mit write:repository>"
-.\Release.ps1 -Version 1.3.0 -Notes "Neue Version"
+.\Release.ps1 -Version 1.3.1 -Notes "Neue Version"
 ```
+
+`Build.ps1` laeuft immer erst die Testsuite, bevor irgendetwas gebaut wird; mit `-SkipTests`
+laesst sie sich fuer einen Express-Prueflauf uebergehen. `Release.ps1` ruft den Bau ohne diese
+Angabe auf, veroeffentlicht also nur, wenn alle Tests gruen sind.
 
 Die App fragt `…/api/v1/repos/jimmybones/TI-Monitor/releases/latest` ab. Installierbar ist ein
 Release erst, wenn `TIMonitor-<Version>-Setup.exe` und `checksums.txt` angehängt sind.

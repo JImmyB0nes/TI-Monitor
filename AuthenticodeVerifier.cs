@@ -16,7 +16,14 @@ public static class AuthenticodeVerifier
     {
         try
         {
+            // SYSLIB0057 (veraltet seit .NET 10): noetig ist das Zertifikat nur fuer die
+            // Subject-Zeile im Erfolgstext. Die eigentliche Pruefung erledigt WinVerifyTrust,
+            // deren Ergebnis haengt nicht von diesem Objekt ab. Wer stattdessen SignedCms
+            // auslesen will, greift tiefer in die Signaturesextraktion ein – hier bewusst
+            // nicht, deshalb nur fuer diese eine Zeile ruhiggestellt.
+#pragma warning disable SYSLIB0057 // Wird nur fuer den Subject-Namen gebraucht.
             using var certificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
+#pragma warning restore SYSLIB0057
             var trustResult = VerifyWindowsTrust(path);
             if (trustResult != 0)
             {

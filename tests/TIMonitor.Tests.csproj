@@ -5,6 +5,17 @@
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Das Hauptprojekt ist eine self-contained Windows-App mit RID und baut ueber die
+         Windows-App-SDK-Ziele des Referenzpakets Microsoft.WindowsAppSDK.Foundation.
+         Diese Ziele pruefen Architektur und Selbstversorgungs-Flag und laufen auch in
+         der Testversammlung – deshalb muss sie denselben RID und dasselbe Flag tragen. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Die include-Dateien des Foundation-Pakets (AutoInitialize, NativeMethods) liegen
+         im Test-Bau zweimal vor: einmal eigen gebaut, einmal importiert aus TIMonitor.dll.
+         Die Paketausgabe gewinnt – die Warnung CS0436 ist damit ungefaehrlich und reiner
+         Lermoer. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />

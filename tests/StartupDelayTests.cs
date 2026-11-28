@@ -37,4 +37,19 @@ public sealed class StartupDelayTests
     [Fact]
     public void Default_is_45_seconds() =>
         Assert.Equal(45, System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{}")!.AutostartDelaySeconds);
+
+    [Fact]
+    public void ElapsedSince_is_monotonic_tick_math()
+    {
+        // 12 000 ms vergangen, unabhaengig von der Wall-Clock.
+        Assert.Equal(TimeSpan.FromSeconds(12), StartupDelay.ElapsedSince(100_000, 112_000));
+    }
+
+    [Fact]
+    public void Zero_seconds_means_start_right_away()
+    {
+        Assert.True(StartupDelay.ShouldStartRightAway(startedByAutostart: true, 0));
+        Assert.True(StartupDelay.ShouldStartRightAway(startedByAutostart: false, 45));
+        Assert.False(StartupDelay.ShouldStartRightAway(startedByAutostart: true, 45));
+    }
 }
