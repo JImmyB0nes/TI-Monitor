@@ -10,10 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest"><img src="https://img.shields.io/badge/Release-v1.3.2-0f766e?style=flat-square" alt="Release"></a>
+  <a href="https://git.jimmybones.de/jimmybones/TI-Monitor/releases/latest"><img src="https://img.shields.io/github/v/release/JImmyB0nes/TI-Monitor?style=flat-square&label=Release" alt="Release"></a>
   <a href="https://git.jimmybones.de/jimmybones/TI-Monitor"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078d4?style=flat-square" alt="Windows 10 | 11 x64"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-6f42c1?style=flat-square" alt="Lizenz MIT"></a>
   <a href="https://git.jimmybones.de/jimmybones/TI-Monitor"><img src="https://img.shields.io/badge/.NET%2010-self--contained-512bd9?style=flat-square" alt=".NET 10"></a>
+  <a href="https://github.com/JImmyB0nes/TI-Monitor/releases"><img src="https://img.shields.io/github/downloads/JImmyB0nes/TI-Monitor/total?label=release%20downloads&labelColor=555&color=%2384b91e" alt="release downloads"></a>
+  <img src="https://komarev.com/ghpvc/?username=JImmyB0nes&repo=TI-Monitor&label=README%20views&color=007ec6&style=flat" alt="README views">
 </p>
 
 <p align="center">
