@@ -14,10 +14,10 @@
     <Company>Randy Carter</Company>
     <Authors>Randy Carter</Authors>
     <Copyright>© 2026 Randy Carter</Copyright>
-    <Version>1.3.5</Version>
-    <FileVersion>1.3.5.0</FileVersion>
-    <AssemblyVersion>1.3.5.0</AssemblyVersion>
-    <InformationalVersion>1.3.5</InformationalVersion>
+    <Version>1.3.6</Version>
+    <FileVersion>1.3.6.0</FileVersion>
+    <AssemblyVersion>1.3.6.0</AssemblyVersion>
+    <InformationalVersion>1.3.6</InformationalVersion>
     <ApplicationIcon>TIMonitor.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
