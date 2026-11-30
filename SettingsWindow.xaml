@@ -226,6 +226,40 @@
                                        Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
+                    <!-- Dauerbetrieb -->
+                    <Border Style="{StaticResource SettingsCardStyle}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <local:AppIcon Glyph="&#xE839;"
+                                           Size="20" Stroke="{DynamicResource TextMain}"
+                                           VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Dauerbetrieb" Style="{StaticResource SectionHeaderStyle}"/>
+                                    <TextBlock Text="Als Auftrag beim Rechnerstart – läuft auch ohne Anmeldung weiter" Style="{StaticResource SectionHintStyle}"/>
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox x:Name="ServiceToggle"
+                                      Content="Beim Start des Rechners laufen"
+                                      Style="{DynamicResource ThemeAwareCheckBoxStyle}"
+                                      Checked="ServiceToggle_Changed"
+                                      Unchecked="ServiceToggle_Changed"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="Windows-Kennwort" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMain}" Margin="0,0,10,0"/>
+                                <PasswordBox x:Name="ServicePasswordBox" Width="200"
+                                             PasswordChanged="ServicePassword_Changed"
+                                             ToolTip="Wird nur beim Anlegen des Auftrags gebraucht und nur vom Taskplaner verwahrt, nicht von der App."/>
+                            </StackPanel>
+                            <TextBlock x:Name="ServiceStatusText" Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="Der Auftrag überwacht dann ohne Fenster und ohne Symbol in der Taskleiste. Sobald jemand am Rechner angemeldet wird, übernimmt die normale App."
+                                       Style="{StaticResource SectionHintStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
