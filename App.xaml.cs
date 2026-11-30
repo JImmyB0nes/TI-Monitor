@@ -15,7 +15,11 @@ public partial class App : System.Windows.Application
     /// Shared Global\ or Local\ prefix chosen once for both the single-instance mutex
     /// and the show-window event (avoids split-brain across namespaces).
     /// </summary>
-    public static string SyncObjectNamespace { get; private set; } = @"Global\";
+    /// <summary>
+    /// interner Schreiber: der Dienstbetrieb muss denselben Bereich erwischen wie die
+    /// Anzeige, hat die Muetze aber nie selbst angelegt und kennt die Wahl daher nicht.
+    /// </summary>
+    public static string SyncObjectNamespace { get; internal set; } = @"Global\";
 
     /// <summary>Actual show-window event name in use (same namespace as the mutex).</summary>
     public static string ShowWindowEventName { get; private set; } = PreferredShowWindowEventName;
@@ -32,6 +36,7 @@ public partial class App : System.Windows.Application
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _showWindowEvent;
     private MainWindow? _window;
+    private ServiceHost? _serviceHost;
     private bool _ownsMutex;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -44,6 +49,15 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // Dienstbetrieb (TaskScheduler beim Rechnerstart, niemand angemeldet): kein Fenster,
+        // kein Tray-Symbol. Die Ueberwachung uebernimmt der Rechner selbst, bis jemand am
+        // Schirm ankommt – dann gibt er sie an die Anzeige ab (siehe ServiceHost).
+        if (e.Args.Any(arg => string.Equals(arg, ServiceInstallService.ServiceArgument, StringComparison.OrdinalIgnoreCase)))
+        {
+            StartAsService();
+            return;
+        }
+
         // One namespace decision for mutex + event (prefer Global\; matches Inno AppMutex).
         // Local\ fallback: installer only declares Global\; CloseApplications still covers Local instances.
         _singleInstanceMutex = CreateCoupledSyncObjects(out var createdNew, out var showEvent);
@@ -52,9 +66,16 @@ public partial class App : System.Windows.Application
 
         if (!createdNew)
         {
-            TrySignalShowWindow();
-            Shutdown();
-            return;
+            // Kein Fenster, weil schon eine Instanz uebernimmt. Haelt aber nicht eine Anzeige
+            // die Muetze, sondern der Dienst beim Rechnerstart, gehoert die Ueberwachung
+            // bald hierher: die Anzeige startet mit Fenster und Tray-Symbol. Also warten,
+            // bis der Dienst abgibt, statt stumm fehlzuschlagen.
+            if (!TryTakeOverFromService())
+            {
+                TrySignalShowWindow();
+                Shutdown();
+                return;
+            }
         }
 
         // Autostart schreibt "--tray": dann still in den Infobereich, auch ohne Einrichtung.
@@ -64,6 +85,10 @@ public partial class App : System.Windows.Application
         InitialSettings = settings;
         LocalizationService.Configure(settings.Language);
         ThemeService.ApplyTheme(settings.DarkMode);
+
+        // Im Dienstbetrieb gilt: Die Einstellungen sind die des Benutzers, der den Auftrag
+        // angelegt hat. Der Autostart-Eintrag bleibt unangetastet – der Auftrag ist bereits
+        // die Startart, und der Schalter gehoert dem Nutzer, nicht dem Dienst.
 
         var failedUpdateVersion = GetArgumentValue(e.Args, "--failed-update-version");
         if (e.Args.Any(arg => string.Equals(arg, "--update-failed", StringComparison.OrdinalIgnoreCase)) &&
@@ -175,6 +200,105 @@ public partial class App : System.Windows.Application
             try { mutex.Dispose(); } catch { /* ignore */ }
             throw;
         }
+    }
+
+    /// <summary>
+    /// Laeuft die Dienstinstanz? Dann bis zu <see cref="ServiceHandoff.TakeoverPatience"/>
+    /// warten, bis sie die Muetze frei gibt, und sie uebernehmen. Nicht eine neue anlegen –
+    /// dieselbe, die der Dienst gerade veroeffentlicht hat, damit der Uebergang nicht zwei
+    /// Namen entstehen laesst.
+    /// </summary>
+    private bool TryTakeOverFromService()
+    {
+        if (!ServiceHandoff.IsServiceRunning())
+            return false;
+
+        // Die Muetze, die wir gerade nicht bekamen, muss vorher weg – sonst haelt sie
+        // dieser Prozess noch und die Uebergabe schlaegt am eigenen Fuss fehl.
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
+        _ownsMutex = false;
+
+        var mutex = ServiceHandoff.TryTakeOverFromService(ServiceHandoff.TakeoverPatience);
+        if (mutex is null)
+            return false;
+
+        _singleInstanceMutex = mutex;
+        _ownsMutex = true;
+
+        // Das Fenster-zu-Ereignis haelt die uebernommene Instanz nicht vor – ein spaeterer
+        // Doppelstart muss die Anzeige wecken koennen, nicht aber abermals uebernehmen.
+        _showWindowEvent = OpenShowWindowEvent();
+        return true;
+    }
+
+    /// <summary>
+    /// Das Fenster-zu-Ereignis der uebernommenen Instanz. Findet sich keines – der Dienst
+    /// hat keins angelegt – wird es nachtraglich gesetzt, damit ein spaeterer Doppelstart
+    /// die Anzeige wecken kann, statt ins Leere zu laufen.
+    /// </summary>
+    private static EventWaitHandle? OpenShowWindowEvent()
+    {
+        foreach (var name in new[] { ShowWindowEventName, ShowWindowEventName == PreferredShowWindowEventName
+                    ? FallbackShowWindowEventName
+                    : PreferredShowWindowEventName })
+        {
+            try
+            {
+                return EventWaitHandle.OpenExisting(name);
+            }
+            catch
+            {
+                // Kein Ereignis in diesem Bereich – naechster Bereich.
+            }
+        }
+
+        foreach (var name in new[] { ShowWindowEventName, FallbackShowWindowEventName })
+        {
+            try
+            {
+                return new EventWaitHandle(false, EventResetMode.AutoReset, name);
+            }
+            catch
+            {
+                // Versperrter Bereich – naechster Name.
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Bekommt eine frische Instanz die Muetze? Fuer die Uebergabe vom Dienst an die
+    /// Anzeige. Der Name muss derselbe sein, den die App sonst auch waehlt.
+    /// </summary>
+    internal static Mutex? TryAcquireAppMutex()
+    {
+        foreach (var name in new[] { PreferredMutexName, FallbackMutexName })
+        {
+            try
+            {
+                // Absichtlich ohne "initiallyOwned": bei bestehender Muetze wuerde die
+                // Konstruktion sonst bis zur Freigabe blockieren, und die Uebergabe wartet
+                // genau in dieser Schleife. Anlegen, dann mit Wartezeit null greifen – so
+                // reicht schon der Moment, in dem der Dienst die Muetze nur freigegeben hat.
+                var mutex = new Mutex(initiallyOwned: false, name, out _);
+                if (!mutex.WaitOne(TimeSpan.Zero))
+                {
+                    mutex.Dispose();
+                    return null;
+                }
+                return mutex;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Geschuetzter Bereich – naechster Name.
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+        return null;
     }
 
     /// <summary>Signal primary instance on the same namespace this process chose (startup race retry).</summary>
@@ -304,8 +428,28 @@ public partial class App : System.Windows.Application
         _ownsMutex = false;
     }
 
+    /// <summary>
+    /// Startet die reine Ueberwachung ohne jede Oberflaeche. Der Dispatcher bleibt leer
+    /// laufen – ShutdownMode.OnExplicitShutdown haelt die App, bis der TaskScheduler sie
+    /// beim Herfahren beendet, oder bis eine Anmeldung die Ueberwachung uebernimmt
+    /// (ServiceHost gibt dann herunter).
+    /// </summary>
+    private void StartAsService()
+    {
+        var settings = SettingsStore.Load();
+        InitialSettings = settings;
+        LocalizationService.Configure(settings.Language);
+        ThemeService.ApplyTheme(settings.DarkMode);
+
+        // Der Autostart-Eintrag bleibt unangetastet: der TaskScheduler-Auftrag ist bereits
+        // die Startart, und der Schalter gehoert dem Nutzer, nicht dem Dienst.
+        _serviceHost = new ServiceHost(() => settings, () => Dispatcher.BeginInvoke(new System.Action(Shutdown)));
+        _serviceHost.Start();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _serviceHost?.Dispose();
         _window?.Dispose();
         ToastRegistration.Unregister();
 

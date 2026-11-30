@@ -28,6 +28,7 @@ public partial class SettingsWindow : Window
         SetLanguageSelection(_settings.Language);
         LoadConnectorToggles();
         _initializing = false;
+        RefreshServiceState();
     }
 
     /// <summary>Refresh toggles if MainWindow changed settings externally (e.g. tray Autostart).</summary>
@@ -93,6 +94,101 @@ public partial class SettingsWindow : Window
         SettingsStore.Save(_settings);
         AutostartService.SetEnabled(enabled);
         _ownerMain.ApplySettings(_settings);
+    }
+
+    /// <summary>Schaltet den Auftrag beim Rechnerstart. Anlegen braucht ein Kennwort, Entfernen nicht.</summary>
+    private void ServiceToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+            return;
+
+        if (ServiceToggle.IsChecked == true)
+            InstallService();
+        else
+            RemoveService();
+    }
+
+    private void InstallService()
+    {
+        var password = ServicePasswordBox.Password;
+        if (string.IsNullOrEmpty(password))
+        {
+            // Ohne Kennwort kann der Taskplaner den Auftrag nicht ohne Anmeldung laufen
+            // lassen. Leere Annahme waere, ihn trotzdem anzulegen und zu behaupten, er laeuft.
+            var who = ServiceInstallService.CurrentUser;
+            ServiceStatusText.Text = LocalizationService.Pick(
+                "Bitte zuerst das Windows-Kennwort von \u00BB" + who + "\u00BB eingeben. Ohne Kennwort faehrt der Auftrag nach einem Neustart nicht hoch.",
+                "Enter the Windows password of \u00BB" + who + "\u00BB first. Without it the task will not start after a reboot.");
+            // Der Rueckbau des Hakens muss die Unchecked-Regelung stillschalten, sonst
+            // ruft sie gleich noch "Auftrag entfernen" auf – und die meldet Leeren, weil
+            // nie etwas angelegt wurde.
+            _initializing = true;
+            ServiceToggle.IsChecked = false;
+            _initializing = false;
+            return;
+        }
+
+        var (ok, message) = ServiceInstallService.Install(ServiceInstallService.CurrentUser, password);
+        ServiceStatusText.Text = message;
+        if (!ok)
+        {
+            // Ruecknahme des Hakens, damit die Anzeige dem Taskplaner folgt.
+            _initializing = true;
+            ServiceToggle.IsChecked = false;
+            _initializing = false;
+            return;
+        }
+
+        // Das Kennwort nur einmal verwenden – es soll nirgends in der App liegen bleiben.
+        ServicePasswordBox.Clear();
+    }
+
+    private void RemoveService()
+    {
+        var (ok, message) = ServiceInstallService.Uninstall();
+        ServiceStatusText.Text = message;
+        if (!ok)
+        {
+            _initializing = true;
+            ServiceToggle.IsChecked = true;
+            _initializing = false;
+        }
+    }
+
+    /// <summary>Ein Tipp auf das Kennwortfeld reicht, um die Warnung vor dem Anlegen zu nehmen.</summary>
+    private void ServicePassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_initializing || string.IsNullOrEmpty(ServicePasswordBox.Password))
+            return;
+        if (ServiceStatusText.Text.Contains("Kennwort", StringComparison.OrdinalIgnoreCase))
+            ServiceStatusText.Text = "";
+    }
+
+    /// <summary>
+    /// Bringt Schalter und Statusstand mit dem Taskplaner in Einklang. Der Blick ins
+    /// Taskplaner-Verzeichnis liegt nicht auf der Hand – er bleibt deshalb abseits des
+    /// Fensters, damit das Oeffnen der Einstellungen nicht haelt, wenn Windows nachstoenst.
+    /// </summary>
+    private async void RefreshServiceState()
+    {
+        bool installed;
+        try
+        {
+            installed = await System.Threading.Tasks.Task.Run(ServiceInstallService.IsInstalled);
+        }
+        catch
+        {
+            // Der Taskplaner ist nicht erreichbar – der Schalter bleibt, wie er ist, und
+            // der naechste Versuch bei naechster Oeffnung kuesst die Entscheidung.
+            return;
+        }
+
+        _initializing = true;
+        ServiceToggle.IsChecked = installed;
+        _initializing = false;
+        ServiceStatusText.Text = installed
+            ? LocalizationService.Pick("Auftrag ist eingerichtet. Laeuft bei jedem Rechnerstart.", "Task is installed. Runs on every boot.")
+            : LocalizationService.Pick("Nicht eingerichtet.", "Not installed.");
     }
 
     private void AutoInstallUpdatesToggle_Changed(object sender, RoutedEventArgs e)
