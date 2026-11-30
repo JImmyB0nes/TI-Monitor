@@ -14,7 +14,9 @@ public sealed class ServiceInstallTests
             @"C:\Program Files\TIMonitor\TIMonitor.exe", "WIN-PRAXIS\\praxis", "kennwort");
 
         Assert.Contains("/SC ONSTART", command);
-        Assert.Contains("\"C:\\Program Files\\TIMonitor\\TIMonitor.exe\" --service", command);
+        // Der Taskplaner nimmt ein Befehlsstapel, in dem der Anwedungspfad selbst
+        // gequotet ist – deshalb steht dort ein " vor und nach dem Pfad.
+        Assert.Contains("\\\"C:\\Program Files\\TIMonitor\\TIMonitor.exe\\\" --service", command);
         Assert.Contains("/RU WIN-PRAXIS\\praxis", command);
         Assert.Contains("/RP kennwort", command);
         Assert.Contains("TI-Monitor", command);
