@@ -28,7 +28,9 @@ public sealed class ServiceHost : IDisposable
     private static readonly TimeSpan LogonInterval = TimeSpan.FromSeconds(2);
 
     private readonly ConnectorMonitor _monitor;
-    private readonly Timer _timer;
+
+    /// <summary>Vollstaendig genannt: "Timer" steht sonst zwischen Threading und WindowsForms.</summary>
+    private readonly System.Threading.Timer _timer;
     private readonly Action _onStepDown;
     private readonly object _lock = new();
     private Mutex? _appMutex;
@@ -44,7 +46,7 @@ public sealed class ServiceHost : IDisposable
     {
         _onStepDown = onStepDown;
         _monitor = new ConnectorMonitor(settingsProvider);
-        _timer = new Timer(_ => Check(), null, LogonInterval, Timeout.Infinite);
+        _timer = new System.Threading.Timer(_ => Check(), null, LogonInterval, Timeout.Infinite);
     }
 
     /// <summary>
