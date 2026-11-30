@@ -443,7 +443,7 @@ public partial class App : System.Windows.Application
 
         // Der Autostart-Eintrag bleibt unangetastet: der TaskScheduler-Auftrag ist bereits
         // die Startart, und der Schalter gehoert dem Nutzer, nicht dem Dienst.
-        _serviceHost = new ServiceHost(() => settings, () => Dispatcher.BeginInvoke(Shutdown));
+        _serviceHost = new ServiceHost(() => settings, () => Dispatcher.BeginInvoke(new System.Action(Shutdown)));
         _serviceHost.Start();
     }
 

@@ -46,7 +46,7 @@ public sealed class ServiceHost : IDisposable
     {
         _onStepDown = onStepDown;
         _monitor = new ConnectorMonitor(settingsProvider);
-        _timer = new System.Threading.Timer(_ => Check(), null, LogonInterval, Timeout.Infinite);
+        _timer = new System.Threading.Timer(_ => Check(), null, LogonInterval, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class ServiceHost : IDisposable
         if (_appMutex is not null)
             _monitor.Restart(force: true);
 
-        _timer.Change(LogonInterval, Timeout.Infinite);
+        _timer.Change(LogonInterval, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Ein Pruefschritt: Ist jemand am Schirm, Ueberwachung abgeben und herunterfahren.</summary>
@@ -86,7 +86,7 @@ public sealed class ServiceHost : IDisposable
         finally
         {
             if (!_disposed)
-                _timer.Change(LogonInterval, Timeout.Infinite);
+                _timer.Change(LogonInterval, Timeout.InfiniteTimeSpan);
         }
     }
 
