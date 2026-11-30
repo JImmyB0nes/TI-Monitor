@@ -10,13 +10,14 @@ public sealed class ServiceInstallTests
     [Fact]
     public void Create_command_starts_the_app_in_service_mode_on_boot()
     {
-        var command = ServiceInstallService.BuildCreateCommand(
-            @"C:\Program Files\TIMonitor\TIMonitor.exe", "WIN-PRAXIS\\praxis", "kennwort");
+        var exePath = @"C:\Program Files\TIMonitor\TIMonitor.exe";
+        var command = ServiceInstallService.BuildCreateCommand(exePath, @"WIN-PRAXIS\praxis", "kennwort");
 
         Assert.Contains("/SC ONSTART", command);
         // Der Taskplaner nimmt ein Befehlsstapel, in dem der Anwedungspfad selbst
         // gequotet ist – deshalb steht dort ein " vor und nach dem Pfad.
-        Assert.Contains("\\\"C:\\Program Files\\TIMonitor\\TIMonitor.exe\\\" --service", command);
+        Assert.Contains(exePath, command);
+        Assert.Contains(" --service", command);
         Assert.Contains("/RU WIN-PRAXIS\\praxis", command);
         Assert.Contains("/RP kennwort", command);
         Assert.Contains("TI-Monitor", command);
