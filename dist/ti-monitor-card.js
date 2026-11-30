@@ -4,10 +4,15 @@
  * Copyright (c) 2026 Randy Carter, MIT License.
  */
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.4.0";
 
 const TONES = new Set(["ok", "soon", "warn", "bad", "muted", "accent"]);
-const GROUPS = ["state", "cards", "certs", "system", "other"];
+const GROUPS = ["state", "cards", "terminals", "certs", "system", "other"];
+
+// Ein Kartenterminal fuehrt zwei Entitaeten: die eine nennt Hersteller, Produkt und
+// Firmware mit, die andere sagt nur, ob es gerade antwortet. Beides gehoert zu
+// derselben Zeile – die Karte fuehrt sie zusammen, damit nicht zweimal dasselbe Geraet steht.
+const TERMINAL_KEY = /^terminal_(.+?)(?:_verbunden)?$/;
 
 const GROUP_KEYS = {
   state: ["status", "erreichbar", "vpn_ti", "vpn_sis", "betriebsfehler", "live_ereignisse"],
@@ -56,6 +61,7 @@ const STR = {
     separated: (n) => (n === 1 ? "1 getrennt" : `${n} getrennt`),
     overdue: (n) => `${n} d überfällig`,
     certs: "Zertifikate",
+    terminals: "Kartenterminals",
     system: "System",
     more: "Weitere",
     practice: "Praxis",
@@ -86,6 +92,7 @@ const STR = {
     groups: {
       state: "Zustand",
       cards: "Karten und PIN",
+      terminals: "Kartenterminals",
       certs: "Zertifikate",
       system: "System",
       other: "Weitere",
@@ -140,6 +147,7 @@ const STR = {
     separated: (n) => (n === 1 ? "1 disconnected" : `${n} disconnected`),
     overdue: (n) => `${n} d overdue`,
     certs: "Certificates",
+    terminals: "Card terminals",
     system: "System",
     more: "Other",
     practice: "Practice",
@@ -170,6 +178,7 @@ const STR = {
     groups: {
       state: "State",
       cards: "Cards and PIN",
+      terminals: "Card terminals",
       certs: "Certificates",
       system: "System",
       other: "Other",
@@ -269,6 +278,7 @@ export function entityKey(entityId, slug) {
 
 export function groupOf(key) {
   if (key.endsWith("_ablauf")) return "certs";
+  if (TERMINAL_KEY.test(key)) return "terminals";
   for (const [group, keys] of Object.entries(GROUP_KEYS)) {
     if (keys.includes(key)) return group;
   }
@@ -464,6 +474,57 @@ function pinTone(value) {
     default:
       return "muted";
   }
+}
+
+//// Zerlegt eine Entitaetskennung eines Kartenterminals in Grundkennung und Art.
+function terminalParts(key) {
+  const match = TERMINAL_KEY.exec(key || "");
+  if (!match) return null;
+  return { id: match[1], kind: key.endsWith("_verbunden") ? "link" : "info" };
+}
+
+//// Ein Terminal fuehrt zwei Entitaeten: eine mit den Geratedaten, eine als Wacht fuer
+//// die Verbindung. Beide gehoeren in eine Zeile – sonst stuende dasselbe Geraet zweimal da.
+//// Die Wacht fuehrt den Ausfall besser, die Daten-Entitaet bleibt dabei stehen.
+function terminalPairs(visible, practice, lang) {
+  const byId = new Map();
+  for (const state of visible) {
+    const key = entityKey(state.entity_id, practice.slug);
+    const parts = terminalParts(key);
+    if (!parts) continue;
+    const pair = byId.get(parts.id) || { info: null, link: null };
+    pair[parts.kind] = state;
+    byId.set(parts.id, pair);
+  }
+  const t = STR[lang];
+  const rows = [];
+  for (const [id, pair] of byId) {
+    const carrier = pair.info || pair.link;
+    if (!carrier) continue;
+    const known = !blank(carrier);
+    const link = pair.link;
+    const connected = link
+      ? link.state === "on" ? true : link.state === "off" ? false : null
+      : carrier.attributes?.verbunden !== false;
+    // Firmware ist die eigentliche Auskunft des Geraets – sie steht rechts, nicht irgendwo
+    // dazwischen. Bleibt sie schuldig, steht dort 'Unbekannt' und nicht noch einmal der Name.
+    const firmware = text(carrier.attributes?.firmware);
+    const value = !known ? blankText(carrier, t) : firmware || t.unknown;
+    const sub = [text(carrier.attributes?.hersteller), text(carrier.attributes?.produkt), text(carrier.attributes?.ip)]
+      .filter(Boolean).join(" · ");
+    rows.push({
+      id,
+      state: carrier,
+      model: {
+        icon: connected === false ? "mdi:credit-card-off-outline" : "mdi:credit-card-clock-outline",
+        label: shortName(carrier, text(carrier.attributes?.praxis) || practice.name),
+        value,
+        sub,
+        tone: known && connected === false ? "bad" : !known ? "muted" : "accent",
+      },
+    });
+  }
+  return rows.sort((a, b) => a.model.label.localeCompare(b.model.label, lang === "de" ? "de" : "en"));
 }
 
 function viewOf(key, state, lang) {
@@ -677,6 +738,12 @@ export function cardHtml(hass, config) {
   const used = new Set(["status", ...TILES, ...STATS, ...certs.map((item) => item.key)]);
   const system = SYSTEM.map((key) => byKey(visible, key)).filter(Boolean);
   for (const state of system) used.add(entityKey(state.entity_id, practice.slug));
+  // Terminals gehen als Paar in die eigene Gruppe ein – beide Entitaeten desselben
+  // Geraets, damit nicht zweimal dieselbe Karte steht.
+  const terminals = terminalPairs(visible, practice, lang);
+  for (const state of visible) {
+    if (terminalParts(entityKey(state.entity_id, practice.slug))) used.add(entityKey(state.entity_id, practice.slug));
+  }
   const other = visible
     .filter((state) => !used.has(entityKey(state.entity_id, practice.slug)))
     .sort((a, b) => shortName(a, practice.name).localeCompare(shortName(b, practice.name), lang === "de" ? "de" : "en"));
@@ -684,6 +751,9 @@ export function cardHtml(hass, config) {
   const blocks = [];
   if (tiles.length) blocks.push(`<div class="tiles">${tiles.map((state) => tileHtml({ ...viewOf(entityKey(state.entity_id, practice.slug), state, lang), entityId: state.entity_id })).join("")}</div>`);
   if (stats.length) blocks.push(`<div class="stats">${stats.map((state) => statHtml({ ...viewOf(entityKey(state.entity_id, practice.slug), state, lang), entityId: state.entity_id })).join("")}</div>`);
+  if (terminals.length) {
+    blocks.push(`<section class="panel"><h3>${esc(t.terminals)}</h3><div class="rows">${terminals.map((item) => rowHtml({ ...item.model, entityId: item.state.entity_id })).join("")}</div></section>`);
+  }
   if (certs.length) {
     blocks.push(`<section class="panel"><h3>${esc(t.certs)}</h3><div class="rows">${certs.map((item) => certHtml(item.state, item.key, practice.name, lang)).join("")}</div></section>`);
   }
