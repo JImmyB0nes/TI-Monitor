@@ -46,6 +46,21 @@ function praxis() {
     ent("sensor.timonitor_praxis_betriebsfehler", "0", { praxis: p, friendly_name: `${p} Betriebsfehler` }),
     ent("sensor.timonitor_praxis_karten", "4", { praxis: p, friendly_name: `${p} Karten gesteckt` }),
     ent("sensor.timonitor_praxis_terminals", "2", { praxis: p, friendly_name: `${p} Terminals verbunden`, getrennt: ["Raum 2"] }),
+    ent("sensor.timonitor_praxis_terminal_ct71", "Empfang", {
+      praxis: p, friendly_name: `${p} Terminal Empfang`, ctid: "CT71", ip: "10.0.0.71",
+      hersteller: "Samsung", produkt: "sTec 7200", firmware: "1.0.9.11", hardware: "2.0",
+      verbunden: true, slots: 2, physisch: true,
+    }),
+    ent("binary_sensor.timonitor_praxis_terminal_ct71_verbunden", "on", {
+      praxis: p, friendly_name: `${p} Terminal Empfang verbunden`, ip: "10.0.0.71", firmware: "1.0.9.11",
+    }),
+    ent("sensor.timonitor_praxis_terminal_ct72", "Zimmer 2", {
+      praxis: p, friendly_name: `${p} Terminal Zimmer 2`, ctid: "CT72", ip: "10.0.0.72",
+      hersteller: "Samsung", firmware: "1.0.9.11", verbunden: false,
+    }),
+    ent("binary_sensor.timonitor_praxis_terminal_ct72_verbunden", "off", {
+      praxis: p, friendly_name: `${p} Terminal Zimmer 2 verbunden`,
+    }),
     ent("binary_sensor.timonitor_praxis_smcb_gesteckt", "on", { praxis: p, friendly_name: `${p} SMC-B gesteckt` }),
     ent("sensor.timonitor_praxis_smcb_pin", "verified", { praxis: p, friendly_name: `${p} SMC-B PIN`, verifiziert: true }),
     ent("binary_sensor.timonitor_praxis_live_ereignisse", "on", { praxis: p, friendly_name: `${p} Live-Ereignisse` }),
@@ -83,7 +98,7 @@ test("slugs stay inside their practice", () => {
 
   assert.equal(practiceOf(hass, "binary_sensor.timonitor_praxis_nord_vpn_ti").slug, "praxis_nord");
   assert.equal(practiceOf(hass, "binary_sensor.timonitor_praxis_vpn_ti").entityId, "sensor.timonitor_praxis_status");
-  assert.equal(siblings(hass, "praxis").length, 16);
+  assert.equal(siblings(hass, "praxis").length, 20);
   assert.equal(siblings(hass, "praxis_nord").length, 2);
   assert.equal(siblings(hass, "praxis_nord_west").length, 1);
 });
@@ -195,6 +210,44 @@ test("overdue certificate is labeled", () => {
   assert.match(html, /--ti-bad[^>]*--w:100%/);
 });
 
+test("terminals show their firmware in one row per device", () => {
+  const html = cardHtml(hassOf(praxis()), { entity: "sensor.timonitor_praxis_status" });
+  // Eigene Gruppe, ein Geraet, eine Zeile – die Verbindungswacht taucht nicht separat auf.
+  assert.match(html, /<h3>Kartenterminals<\/h3>/);
+  assert.equal(html.match(/Terminal Zimmer 2 verbunden/g)?.length, undefined);
+  const rows = html.match(/<button[^>]*class="row[^"]*"[^>]*data-entity="[^"]*terminal_ct[^"]*"/g) || [];
+  assert.equal(rows.length, 2);
+
+  // Firmware steht rechts, Hersteller · Produkt · IP darunter.
+  const ct71 = html.match(/<button[^>]*terminal_ct71"[\s\S]*?<\/button>/)[0];
+  assert.match(ct71, /<span class="val">1\.0\.9\.11<\/span>/);
+  assert.match(ct71, /Samsung · sTec 7200 · 10\.0\.0\.71/);
+  assert.equal(ct71.includes("Terminal Empfang"), true);
+
+  // Getrenntes Geraet faellt auf, die Firmware bleibt trotzdem lesbar.
+  const ct72 = html.match(/<button[^>]*terminal_ct72"[\s\S]*?<\/button>/)[0];
+  assert.match(ct72, /class="row alert"/);
+  assert.match(ct72, /1\.0\.9\.11/);
+  assert.match(ct72, /mdi:credit-card-off-outline/);
+});
+
+test("terminal without firmware is not silently dropped", () => {
+  const html = cardHtml(hassOf([
+    ent("sensor.timonitor_praxis_status", "ok", { praxis: "P" }),
+    ent("sensor.timonitor_praxis_terminal_ct9", "K9", { praxis: "P", friendly_name: "P Terminal K9", ctid: "CT9", verbunden: true }),
+  ]), { entity: "sensor.timonitor_praxis_status" });
+  assert.match(html, /<h3>Kartenterminals<\/h3>/);
+  assert.match(html, /data-entity="sensor\.timonitor_praxis_terminal_ct9"/);
+  assert.match(html, /<span class="val">Unbekannt<\/span>/);
+});
+
+test("terminal entities group as terminals, not as other", () => {
+  assert.equal(groupOf("terminal_ct71"), "terminals");
+  assert.equal(groupOf("terminal_ct71_verbunden"), "terminals");
+  assert.equal(groupOf("terminals"), "cards");
+  assert.equal(groupOf("firmware"), "system");
+});
+
 test("editor checkboxes follow show", () => {
   const hass = hassOf(praxis());
   const all = editorHtml(hass, { entity: "sensor.timonitor_praxis_status" });
@@ -210,7 +263,7 @@ test("editor checkboxes follow show", () => {
   assert.match(partial, /data-group="state" data-mixed="1"/);
 
   const none = editorHtml(hass, { entity: "sensor.timonitor_praxis_status", show: [] });
-  assert.match(none, /0 von 16/);
+  assert.match(none, /0 von 20/);
 
   const same = hassOf([
     ent("sensor.timonitor_praxis_status", "ok", { praxis: "Gleich" }),

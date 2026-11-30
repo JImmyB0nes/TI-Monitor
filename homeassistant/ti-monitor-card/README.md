@@ -37,6 +37,8 @@ Die Karte einer Praxis. Sie zeigt Konnektor, VPN TI, VPN SIS, Betriebsfehler, Ka
 
 In den Karteneinstellungen wählst du die Praxis und setzt einen Haken je Entität. Ein Klick auf einen Wert öffnet die Details der Entität.
 
+Kartenterminals stehen in einer eigenen Gruppe, ein Gerät pro Zeile. Rechts steht die Firmware, darunter Hersteller, Produkt und Adresse. Das gehört zu derselben Entität, die auch die Verbindung meldet – deshalb erscheint jedes Terminal nur einmal, obwohl es zwei Sensoren gibt. Ein Terminal, das nicht antwortet, fällt mit rotem Symbol auf; die Firmware bleibt dabei lesbar, weil die letzte bekannte Firmware nicht verschwindet. Bleibt die Firmware schuldig, steht dort **Unbekannt** – das Gerät taucht trotzdem auf, damit kein gezähltes Gerät spurlos fehlt.
+
 Zertifikate sind nach Resttagen sortiert und nutzen dieselben Stufen wie die App: unter 90 Tagen, unter 30, unter 7 und abgelaufen.
 
 Ohne eigene Auswahl zeigt die Karte alle Sensoren der Praxis, auch welche, die später dazukommen (eine neu gesteckte Karte). **Alle** stellt das wieder her. Sobald du einen einzelnen Haken änderst, gilt genau die gespeicherte Liste. **Keine** blendet alles aus.
