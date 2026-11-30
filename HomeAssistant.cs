@@ -137,6 +137,40 @@ public static class HomeAssistantStates
                 ("gesamt", snapshot?.Terminals.Count),
                 ("getrennt", snapshot?.Terminals.Where(t => t.Connected == false).Select(t => string.IsNullOrWhiteSpace(t.Name) ? t.CtId : t.Name).ToArray())));
 
+        // --- Kartenterminals: je Terminal ein Sensor mit Hersteller, IP und Firmware ----------
+        // Die Produktinformationen liefert nur GetResourceInformation, also auch nur, wenn der
+        // Konnektor antwortet. Ein Terminal ohne diese Angaben bleibt sichtbar – ein gezaehltes
+        // Geraet darf nicht spurlos verschwinden, nur weil die Firmware sie schuldig bleibt.
+        static string? TerminalText(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        if (snapshot is not null)
+        {
+            foreach (var terminal in snapshot.Terminals.OrderBy(t => t.CtId, StringComparer.Ordinal))
+            {
+                var label = string.IsNullOrWhiteSpace(terminal.Name) ? terminal.CtId : terminal.Name;
+                var suffix = TerminalSuffix(terminal);
+                Add("sensor", $"terminal_{suffix}", label,
+                    Attr($"Terminal {label}", "mdi:credit-card-clock-outline",
+                        ("ctid", terminal.CtId),
+                        ("ip", TerminalText(terminal.IpAddress)),
+                        ("mac", TerminalText(terminal.MacAddress)),
+                        ("hersteller", TerminalText(terminal.VendorName)),
+                        ("produkt", TerminalText(terminal.ProductName)),
+                        ("produktklasse", TerminalText(terminal.ProductClass)),
+                        ("firmware", TerminalText(terminal.FirmwareVersion)),
+                        ("hardware", TerminalText(terminal.HardwareVersion)),
+                        ("arbeitsplaetze", terminal.Workplaces.Count > 0 ? terminal.Workplaces.ToArray() : null),
+                        ("slots", terminal.Slots),
+                        ("physisch", terminal.IsPhysical),
+                        ("verbunden", terminal.Connected)));
+                Add("binary_sensor", $"terminal_{suffix}_verbunden",
+                    terminal.Connected switch { true => "on", false => "off", _ => "unknown" },
+                    Attr($"Terminal {label} verbunden", "mdi:lan-connect",
+                        ("device_class", "connectivity"),
+                        ("ip", TerminalText(terminal.IpAddress)),
+                        ("firmware", TerminalText(terminal.FirmwareVersion))));
+            }
+        }
+
         var smcb = snapshot?.Cards.FirstOrDefault(c => c.IsSmcB);
         Add("binary_sensor", "smcb_gesteckt", !cardsKnown ? "unknown" : smcb is null ? "off" : "on",
             Attr("SMC-B gesteckt", "mdi:card-account-details-outline",
@@ -264,6 +298,17 @@ public static class HomeAssistantStates
         var id = string.IsNullOrWhiteSpace(card.Iccsn) ? card.CardHandle : card.Iccsn;
         var digits = new string(id.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
         return digits.Length <= 6 ? (digits.Length == 0 ? "x" : digits) : digits[^6..];
+    }
+
+    /// <summary>
+    /// Kennung eines Kartenterminals im Entitaetsnamen. Die CtId ist die einzige durchdauchend
+    /// vergbare Angabe – sie bleibt auch dann, wenn die Firmware den Namen schuldig bleibt.
+    /// </summary>
+    private static string TerminalSuffix(ConnectorCardTerminal terminal)
+    {
+        var id = string.IsNullOrWhiteSpace(terminal.CtId) ? terminal.Name : terminal.CtId;
+        var slug = new string(id.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        return slug.Length == 0 ? "x" : (slug.Length <= 12 ? slug : slug[^12..]);
     }
 
     private static string Holder(ConnectorCard? card, ConnectorSnapshot snapshot)
