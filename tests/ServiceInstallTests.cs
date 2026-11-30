@@ -26,7 +26,7 @@ public sealed class ServiceInstallTests
     [Fact]
     public void Create_command_quotes_users_with_spaces()
     {
-        var command = ServiceInstallService.BuildCreateCommand(@"C:\app.exe", "DOMAIN\Ein Benutzer", "pw");
+        var command = ServiceInstallService.BuildCreateCommand(@"C:\app.exe", @"DOMAIN\Ein Benutzer", "pw");
         Assert.Contains("/RU \"DOMAIN\\Ein Benutzer\"", command);
     }
 
