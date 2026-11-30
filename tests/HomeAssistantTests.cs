@@ -125,6 +125,66 @@ public class HomeAssistantTests
         Assert.Equal("http://ha.local:8123/api/states/sensor.x", HomeAssistantPublisher.BuildStateUri("ha.local:8123", "sensor.x").ToString());
         Assert.Equal("https://abc.ui.nabu.casa/api/states/sensor.x", HomeAssistantPublisher.BuildStateUri("https://abc.ui.nabu.casa/api/", "sensor.x").ToString());
     }
+
+    [Fact]
+    public void Terminals_expose_manufacturer_ip_and_firmware()
+    {
+        var snapshot = Snapshot();
+        snapshot.Terminals[0].IpAddress = "192.168.1.21";
+        snapshot.Terminals[0].VendorName = "Cherry";
+        snapshot.Terminals[0].ProductName = "KC 101";
+        snapshot.Terminals[0].FirmwareVersion = "1.19";
+        snapshot.Terminals[0].HardwareVersion = "1.00";
+
+        var states = HomeAssistantStates.Build(Input(snapshot: snapshot)).ToDictionary(e => e.EntityId);
+
+        var sensor = states["sensor.timonitor_praxis_dr_mueller_terminal_ct1"];
+        Assert.Equal("Cherry-AnmLi", sensor.State);
+        Assert.Equal("192.168.1.21", sensor.Attributes["ip"]);
+        Assert.Equal("Cherry", sensor.Attributes["hersteller"]);
+        Assert.Equal("1.19", sensor.Attributes["firmware"]);
+        Assert.Equal("1.00", sensor.Attributes["hardware"]);
+        Assert.Equal("CT1", sensor.Attributes["ctid"]);
+
+        // Ein getrenntes Terminal bleibt sichtbar und meldet "off", damit ein Ausfall
+        // nicht als "Terminal entfernt" fehlgedeutet wird.
+        var second = states["sensor.timonitor_praxis_dr_mueller_terminal_ct2"];
+        Assert.Equal("Cherry-AnmRe", second.State);
+        Assert.Null(second.Attributes["ip"]);
+        Assert.Equal("off", states["binary_sensor.timonitor_praxis_dr_mueller_terminal_ct2_verbunden"].State);
+        Assert.Equal("on", states["binary_sensor.timonitor_praxis_dr_mueller_terminal_ct1_verbunden"].State);
+    }
+
+    [Fact]
+    public void Terminal_sensors_only_exist_when_the_connector_answered()
+    {
+        var states = HomeAssistantStates.Build(Input(reachable: false)).ToDictionary(e => e.EntityId);
+
+        Assert.DoesNotContain(states.Keys, k => k.Contains("terminal_ct", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Terminal_without_a_name_is_named_by_its_ctid()
+    {
+        var snapshot = Snapshot();
+        snapshot.Terminals[1].Name = "";
+        snapshot.Terminals[1].CtId = "CT2";
+
+        var states = HomeAssistantStates.Build(Input(snapshot: snapshot)).ToDictionary(e => e.EntityId);
+
+        Assert.Equal("CT2", states["sensor.timonitor_praxis_dr_mueller_terminal_ct2"].State);
+    }
+
+    [Fact]
+    public void Terminal_details_change_the_push_signature()
+    {
+        var before = HomeAssistantStates.Build(Input());
+        var updated = Snapshot();
+        updated.Terminals[0].FirmwareVersion = "1.20";
+        var after = HomeAssistantStates.Build(Input(snapshot: updated));
+
+        Assert.NotEqual(HomeAssistantPushPolicy.Signature(before), HomeAssistantPushPolicy.Signature(after));
+    }
 }
 
 /// <summary>MQTT-Discovery: Geraet je Praxis, feste unique_id, "None" fuer unbekannt.</summary>
@@ -236,4 +296,5 @@ public class ConnectorLastHoursTests
         Assert.Equal(ConnectorHistoryState.Partial, reach[21].State);
         Assert.Equal(37.5, ConnectorHistoryTimeline.Availability(reach));
     }
+
 }
