@@ -136,8 +136,11 @@ und ein Sensor in Home Assistant.
 
 ## Home Assistant
 
+Diese App liefert die Sensoren. Die dazugehörigen Dashboard-Karten liegen im Repo
+[TI-Monitor-Card](https://github.com/JImmyB0nes/TI-Monitor-Card) und werden dort auch aktualisiert.
+
 <p align="center">
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=JImmyB0nes&repository=TI-Monitor&category=plugin"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Home Assistant öffnen und das Repository im Home Assistant Community Store hinzufügen"></a>
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=JImmyB0nes&repository=TI-Monitor-Card&category=plugin"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Dashboard-Karten in Home Assistant hinzufügen"></a>
 </p>
 
 <p align="center">
@@ -150,7 +153,8 @@ und ein Sensor in Home Assistant.
   <sub><b>TI-Monitor</b> · eine Praxis. In den Einstellungen setzt du einen Haken je Entität.</sub>
 </p>
 
-Beide Karten kommen mit einer Installation. Im Dialog **Karte hinzufügen** heißen sie **TI-Monitor** und **TI-Monitor Praxen**. In HACS die Version **main** wählen. Hellmodus und Einrichtung: [Dashboard-Karten](homeassistant/ti-monitor-card/README.md).
+Einrichtung, Hellmodus und die Einstellungen beider Karten stehen in der
+[Karte-Anleitung](https://github.com/JImmyB0nes/TI-Monitor-Card).
 
 <p align="center">
   <img src="docs/assets/home-assistant-dashboard.png" alt="Home-Assistant-Dashboard mit den Sensoren von TI-Monitor: Konnektor, VPN TI/SIS, Betriebsfehler, Karten, Terminals, SMC-B-PIN, Zertifikatsabläufe und Kartenstatus" width="360"><br>
