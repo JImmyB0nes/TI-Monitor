@@ -24,6 +24,24 @@ public sealed class ServiceInstallTests
     }
 
     [Fact]
+    public void Create_command_names_the_create_verb_once()
+    {
+        // "schtasks" weist einen doppelten /Create als ungueltige Syntax zurueck. Der
+        // Befehlsteil gehoert zum Befehl, nicht zum Aufruf – faellt sonst erst im Dialog auf.
+        var command = ServiceInstallService.BuildCreateCommand(@"C:\app.exe", @"DOMAIN\user", "pw");
+        Assert.Equal(1, CountOccurrences(command, "/Create"));
+    }
+
+    private static int CountOccurrences(string haystack, string needle)
+    {
+        var count = 0;
+        for (var at = haystack.IndexOf(needle, StringComparison.Ordinal); at >= 0;
+                 at = haystack.IndexOf(needle, at + needle.Length, StringComparison.Ordinal))
+            count++;
+        return count;
+    }
+
+    [Fact]
     public void Create_command_quotes_users_with_spaces()
     {
         var command = ServiceInstallService.BuildCreateCommand(@"C:\app.exe", @"DOMAIN\Ein Benutzer", "pw");

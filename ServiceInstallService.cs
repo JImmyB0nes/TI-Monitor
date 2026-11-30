@@ -35,14 +35,19 @@ public static class ServiceInstallService
     /// <summary>Steht der Auftrag im TaskScheduler?</summary>
     public static bool IsInstalled()
     {
-        var (exit, output) = Run("/Query", $"/TN \"{TaskName}\"");
+        var (exit, output) = Run($"/Query /TN \"{TaskName}\"");
         return exit == 0 && output.Contains(TaskName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
-    /// Baut den Befehl, der den Auftrag anlegt. Ausgelagert, damit der Ablauf ohne
-    /// TaskScheduler-Zugriff testbar bleibt: Trigger beim Rechnerstart, das Kennwort des
-    /// Benutzers, und die App mit <see cref="ServiceArgument"/>.
+    /// Baut den vollen Befehl, der den Auftrag anlegt – einschliesslich des Befehlsteils
+    /// "/Create". Ausgelagert, damit der Ablauf ohne TaskScheduler-Zugriff testbar bleibt:
+    /// Trigger beim Rechnerstart, das Kennwort des Benutzers, und die App mit
+    /// <see cref="ServiceArgument"/>.
+    ///
+    /// Der Befehlsteil gehoert hierher und nicht an den Aufruf: frueher setzte ihn
+    /// beides, und "schtasks" wies den doppelten /Create zurueck – der Auftrag liess
+    /// sich nie anlegen. Einmal hingestellt, einmal benutzt.
     /// </summary>
     public static string BuildCreateCommand(string exePath, string user, string password)
     {
@@ -63,7 +68,7 @@ public static class ServiceInstallService
         var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "TIMonitor.exe");
         var arguments = BuildCreateCommand(exe, user, password);
 
-        var (exit, output) = Run("/Create", arguments);
+        var (exit, output) = Run(arguments);
         if (exit == 0)
             return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
 
@@ -71,7 +76,7 @@ public static class ServiceInstallService
         // Die App faehrt mit "asInvoker" – also einmal nachfragen, statt still zu scheitern.
         if (LooksDenied(exit, output))
         {
-            var (elevatedExit, _) = RunElevated("/Create", arguments);
+            var (elevatedExit, _) = RunElevated(arguments);
             if (elevatedExit == 0 || IsInstalled())
                 return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
             return (false, "Die Nachfrage nach erhohten Rechten wurde abgebrochen. Ohne sie laesst "
@@ -84,13 +89,13 @@ public static class ServiceInstallService
     /// <summary>Entfernt den Auftrag wieder. Leerlauf ist kein Fehler – danach ist er nicht mehr da.</summary>
     public static (bool Ok, string Message) Uninstall()
     {
-        var (exit, output) = Run("/Delete", $"/TN \"{TaskName}\" /F");
+        var (exit, output) = Run($"/Delete /TN \"{TaskName}\" /F");
         if (exit == 0)
             return (true, "Der Auftrag ist entfernt.");
 
         if (LooksDenied(exit, output))
         {
-            var (elevatedExit, _) = RunElevated("/Delete", $"/TN \"{TaskName}\" /F");
+            var (elevatedExit, _) = RunElevated($"/Delete /TN \"{TaskName}\" /F");
             if (elevatedExit == 0 || !IsInstalled())
                 return (true, "Der Auftrag ist entfernt.");
             return (false, "Die Nachfrage nach erhohten Rechten wurde abgebrochen. Der Auftrag bleibt bestehen.");
@@ -99,12 +104,13 @@ public static class ServiceInstallService
         return (false, DescribeFailure(output, exit));
     }
 
-    /// <summary>Führt schtasks.exe aus und faengt beide Ausgaben ein.</summary>
-    private static (int Exit, string Output) Run(string verb, string arguments)
+    /// <summary>Führt schtasks.exe aus und faengt beide Ausgaben ein. Uebergeben wird der
+    /// fertige Befehl einschliesslich des Befehlsteils – hier wird nichts mehr vorangesetzt.</summary>
+    private static (int Exit, string Output) Run(string arguments)
     {
         try
         {
-            var start = new ProcessStartInfo("schtasks.exe", verb + " " + arguments)
+            var start = new ProcessStartInfo("schtasks.exe", arguments)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -136,11 +142,11 @@ public static class ServiceInstallService
     /// Prozess heraus, dessen Ausgabe nicht zurueckfliesst. Ob es geklappt hat, zeigt der
     /// Blick auf den Taskplaner.
     /// </summary>
-    private static (int Exit, string Output) RunElevated(string verb, string arguments)
+    private static (int Exit, string Output) RunElevated(string arguments)
     {
         try
         {
-            var start = new ProcessStartInfo("schtasks.exe", verb + " " + arguments)
+            var start = new ProcessStartInfo("schtasks.exe", arguments)
             {
                 UseShellExecute = true,
                 Verb = "runas",
