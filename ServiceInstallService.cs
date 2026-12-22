@@ -287,9 +287,10 @@ internal static class ElevatedRegistration
             helper.WaitForExit(120_000);
             if (helper.HasExited && helper.ExitCode == 0)
                 return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
-            return (false, ServiceInstallService.IsInstalled()
-                ? "Der Auftrag laeuft beim naechsten Rechnerstart."
-                : "Der Auftrag konnte nicht angelegt werden – Kennwort und Kontorechte pruefen (Details in error.log).");
+            // Nur ein Exit-Code 0 ist Erfolg. Ein schon vorhandener Auftrag aendert daran nichts –
+            // er behaelt dann seine alten Angaben (z. B. das alte Kennwort).
+            return (false, "Der Auftrag konnte nicht angelegt werden – Kennwort und Kontorechte pruefen (Details in error.log)."
+                           + (ServiceInstallService.IsInstalled() ? " Ein frueher angelegter Auftrag besteht weiter mit seinen alten Angaben." : ""));
         }
     }
 

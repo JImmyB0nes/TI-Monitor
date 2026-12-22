@@ -70,30 +70,40 @@ public sealed class ServiceInstallTests
 /// <summary>Die Schwelle, ab der der Dienst seine Ueberwachung abgibt.</summary>
 public sealed class ServiceHostTests
 {
-    private static LogonWatch.Session S(int id, bool active, string? user) => new(id, active, user);
+    private static LogonWatch.Session S(int id, bool active, string? user, string? domain = "PRAXIS") => new(id, active, user, domain);
+    private static bool Decide(params LogonWatch.Session[] sessions) => LogonWatch.Decide(sessions, 0, "praxis", "PRAXIS");
 
     [Fact]
     public void Logon_screen_after_boot_is_not_a_user()
     {
         // Rechnerstart: Dienst in Sitzung 0, Anmeldebildschirm in Sitzung 1 – ohne Benutzer.
-        Assert.False(LogonWatch.Decide([S(0, false, "praxis"), S(1, true, "")], ownSessionId: 0));
-        Assert.False(LogonWatch.Decide([S(0, false, "praxis"), S(1, true, null)], ownSessionId: 0));
+        Assert.False(Decide(S(0, false, "praxis"), S(1, true, "", null)));
+        Assert.False(Decide(S(0, false, "praxis"), S(1, true, null, null)));
     }
 
     [Fact]
-    public void Someone_logged_on_means_step_down()
+    public void Same_account_logging_on_means_step_down()
     {
-        // Anmeldung an der Konsole oder per Remotedesktop – die Ueberwachung gehoert dorthin.
-        Assert.True(LogonWatch.Decide([S(0, false, "praxis"), S(1, true, "praxis")], ownSessionId: 0));
-        Assert.True(LogonWatch.Decide([S(0, false, "praxis"), S(1, true, ""), S(2, true, "fernwartung")], ownSessionId: 0));
+        // Anmeldung desselben Kontos an der Konsole oder per Remotedesktop – dort startet die App.
+        Assert.True(Decide(S(0, false, "praxis"), S(1, true, "praxis")));
+        Assert.True(Decide(S(0, false, "praxis"), S(2, true, "PRAXIS", "praxis")));
+    }
+
+    [Fact]
+    public void Other_accounts_do_not_stop_monitoring()
+    {
+        // Fernwartung unter eigenem Konto: dort laeuft kein TI-Monitor – weiter ueberwachen.
+        Assert.False(Decide(S(0, false, "praxis"), S(2, true, "fernwartung")));
+        // Gleicher Name, andere Domaene: ein anderes Konto.
+        Assert.False(Decide(S(0, false, "praxis"), S(2, true, "praxis", "ANDERE")));
     }
 
     [Fact]
     public void Own_session_and_disconnected_sessions_are_no_handover()
     {
-        Assert.False(LogonWatch.Decide([S(0, true, "praxis")], ownSessionId: 0));
+        Assert.False(Decide(S(0, true, "praxis")));
         // Getrennte Remotesitzung (nicht aktiv) – niemand schaut zu.
-        Assert.False(LogonWatch.Decide([S(0, false, "praxis"), S(3, false, "praxis")], ownSessionId: 0));
+        Assert.False(Decide(S(0, false, "praxis"), S(3, false, "praxis")));
     }
 }
 

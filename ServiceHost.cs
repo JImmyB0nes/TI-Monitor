@@ -174,37 +174,55 @@ public sealed class ServiceHost : IDisposable
 }
 
 /// <summary>
-/// Erkennt, ob ein Mensch am Rechner angemeldet ist. Massgeblich ist eine aktive Sitzung mit
-/// Benutzernamen – an der Konsole oder per Remotedesktop. Der Anmeldebildschirm hat zwar eine
-/// eigene Sitzung (nach jedem Neustart Sitzung 1), aber keinen Benutzer und zaehlt nicht.
+/// Erkennt, ob sich das Konto, unter dem der Dienst laeuft, angemeldet hat – an der Konsole
+/// oder per Remotedesktop. Dann startet dort die App mit Fenster und uebernimmt. Andere Konten
+/// (z. B. Fernwartung) zaehlen nicht: dort laeuft TI-Monitor in der Regel nicht, und der Dienst
+/// soll weiter ueberwachen. Der Anmeldebildschirm hat keinen Benutzer und zaehlt ebenfalls nicht.
 /// </summary>
 internal static class LogonWatch
 {
     /// <summary>Eine Sitzung, wie Windows sie meldet (I/O-frei fuer die Entscheidung).</summary>
-    internal readonly record struct Session(int Id, bool Active, string? UserName);
+    internal readonly record struct Session(int Id, bool Active, string? UserName, string? Domain = null);
 
     /// <summary>
-    /// Ist ausser der eigenen eine aktive Sitzung mit angemeldetem Benutzer da? Als reine
-    /// Entscheidung, damit der Ablauf ohne Windows-Aufruf testbar bleibt.
+    /// Ist ausser der eigenen eine aktive Sitzung desselben Kontos da? Als reine Entscheidung,
+    /// damit der Ablauf ohne Windows-Aufruf testbar bleibt.
     /// </summary>
-    internal static bool Decide(IEnumerable<Session> sessions, int ownSessionId) =>
-        sessions.Any(s => s.Id != ownSessionId && s.Active && !string.IsNullOrWhiteSpace(s.UserName));
+    internal static bool Decide(IEnumerable<Session> sessions, int ownSessionId, string ownUser, string? ownDomain) =>
+        sessions.Any(s => s.Id != ownSessionId && s.Active && IsSameAccount(s, ownUser, ownDomain));
+
+    private static bool IsSameAccount(Session s, string ownUser, string? ownDomain) =>
+        !string.IsNullOrWhiteSpace(s.UserName)
+        && string.Equals(s.UserName, ownUser, StringComparison.OrdinalIgnoreCase)
+        && (string.IsNullOrWhiteSpace(s.Domain) || string.IsNullOrWhiteSpace(ownDomain)
+            || string.Equals(s.Domain, ownDomain, StringComparison.OrdinalIgnoreCase));
+
+    private static bool _failureLogged;
 
     public static bool IsSomeoneAtTheConsole()
     {
         try
         {
-            return Decide(EnumerateSessions(), Process.GetCurrentProcess().SessionId);
+            return Decide(EnumerateSessions(), Process.GetCurrentProcess().SessionId,
+                Environment.UserName, Environment.UserDomainName);
         }
-        catch
+        catch (Exception ex)
         {
-            // Nicht zu entscheiden heisst: nichts abgeben. Lieber weiterueberwacht.
+            // Nicht zu entscheiden heisst: nichts abgeben. Lieber weiterueberwacht – aber einmal
+            // protokollieren, damit eine dauerhaft fehlschlagende Abfrage auffaellt.
+            if (!_failureLogged)
+            {
+                _failureLogged = true;
+                App.LogUnhandled("LogonWatch", ex);
+            }
             return false;
         }
     }
 
     private const int WtsActive = 0;
     private const int WtsUserName = 5;
+    private const int WtsDomainName = 7;
+    private const uint NoConsoleSession = 0xFFFFFFFF;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WtsSessionInfo
@@ -223,24 +241,41 @@ internal static class LogonWatch
     [DllImport("wtsapi32.dll")]
     private static extern void WTSFreeMemory(IntPtr memory);
 
+    [DllImport("kernel32.dll")]
+    private static extern uint WTSGetActiveConsoleSessionId();
+
+    private static string? Query(int sessionId, int infoClass)
+    {
+        if (!WTSQuerySessionInformationW(IntPtr.Zero, sessionId, infoClass, out var buffer, out _))
+            return null;
+        try { return Marshal.PtrToStringUni(buffer); }
+        finally { WTSFreeMemory(buffer); }
+    }
+
     private static List<Session> EnumerateSessions()
     {
         var result = new List<Session>();
         if (!WTSEnumerateSessionsW(IntPtr.Zero, 0, 1, out var list, out var count))
+        {
+            // Aufzaehlung verweigert: Rueckfall auf die Konsolensitzung. Scheitert auch das,
+            // gilt es als Fehler (protokolliert), nicht als "niemand da".
+            var console = WTSGetActiveConsoleSessionId();
+            if (console == NoConsoleSession)
+                return result;
+            var user = Query((int)console, WtsUserName);
+            if (user is null)
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Sitzungen konnten nicht abgefragt werden.");
+            result.Add(new Session((int)console, true, user, Query((int)console, WtsDomainName)));
             return result;
+        }
         try
         {
             var size = Marshal.SizeOf<WtsSessionInfo>();
             for (var i = 0; i < count; i++)
             {
                 var info = Marshal.PtrToStructure<WtsSessionInfo>(list + i * size);
-                string? user = null;
-                if (WTSQuerySessionInformationW(IntPtr.Zero, info.SessionId, WtsUserName, out var buffer, out _))
-                {
-                    try { user = Marshal.PtrToStringUni(buffer); }
-                    finally { WTSFreeMemory(buffer); }
-                }
-                result.Add(new Session(info.SessionId, info.State == WtsActive, user));
+                result.Add(new Session(info.SessionId, info.State == WtsActive,
+                    Query(info.SessionId, WtsUserName), Query(info.SessionId, WtsDomainName)));
             }
         }
         finally
