@@ -49,6 +49,14 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // Erhoehte Hilfsinstanz zum Anlegen des Dienstauftrags: nur das, dann beenden – vor der
+        // Einzelinstanz-Pruefung, denn die laufende App wartet ja gerade auf genau diese.
+        if (e.Args.Length >= 2 && string.Equals(e.Args[0], ServiceInstallService.RegisterArgument, StringComparison.OrdinalIgnoreCase))
+        {
+            Shutdown(ElevatedRegistration.RunHelper(e.Args[1]));
+            return;
+        }
+
         // Dienstbetrieb (TaskScheduler beim Rechnerstart, niemand angemeldet): kein Fenster,
         // kein Tray-Symbol. Die Ueberwachung uebernimmt der Rechner selbst, bis jemand am
         // Schirm ankommt – dann gibt er sie an die Anzeige ab (siehe ServiceHost).
@@ -282,10 +290,19 @@ public partial class App : System.Windows.Application
                 // genau in dieser Schleife. Anlegen, dann mit Wartezeit null greifen – so
                 // reicht schon der Moment, in dem der Dienst die Muetze nur freigegeben hat.
                 var mutex = new Mutex(initiallyOwned: false, name, out _);
-                if (!mutex.WaitOne(TimeSpan.Zero))
+                try
                 {
-                    mutex.Dispose();
-                    return null;
+                    if (!mutex.WaitOne(TimeSpan.Zero))
+                    {
+                        mutex.Dispose();
+                        return null;
+                    }
+                }
+                catch (AbandonedMutexException)
+                {
+                    // Der Vorbesitzer (z. B. der Dienst) endete, ohne freizugeben. Die Ausnahme
+                    // heisst: jetzt gehoert sie uns – also behalten, nicht verwerfen und auf
+                    // einen anderen Namen ausweichen.
                 }
                 return mutex;
             }

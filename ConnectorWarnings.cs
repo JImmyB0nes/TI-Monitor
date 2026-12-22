@@ -155,8 +155,10 @@ public static class ConnectorCertificateExpiry
     public static List<ConnectorAlert> Evaluate(IEnumerable<ConnectorCertificateSubject> subjects, ConnectorWarningLedger ledger, DateTime now)
     {
         var due = new List<ConnectorAlert>();
+        var present = new HashSet<string>(StringComparer.Ordinal);
         foreach (var subject in subjects)
         {
+            present.Add(LedgerKey(subject));
             var days = DaysLeft(subject.NotAfter, now);
             if (StageFor(days) is not { } stage)
                 continue;
@@ -168,8 +170,10 @@ public static class ConnectorCertificateExpiry
         }
 
         // Alte Eintraege nicht ewig mitschleppen: Ablaufdatum ist im Schluessel, ein
-        // ersetztes Zertifikat taucht nie wieder auf.
-        foreach (var stale in ledger.CertificateStages.Keys.Where(k => IsStale(k, now)).ToList())
+        // ersetztes Zertifikat taucht nie wieder auf. Was noch gemeldet wird, bleibt – sonst
+        // kaeme "abgelaufen" bei einem lange abgelaufenen, noch steckenden Zertifikat bei
+        // jedem Abruf neu.
+        foreach (var stale in ledger.CertificateStages.Keys.Where(k => !present.Contains(k) && IsStale(k, now)).ToList())
             ledger.CertificateStages.Remove(stale);
         return due;
     }

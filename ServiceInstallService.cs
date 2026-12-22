@@ -40,50 +40,48 @@ public static class ServiceInstallService
     }
 
     /// <summary>
-    /// Baut den vollen Befehl, der den Auftrag anlegt – einschliesslich des Befehlsteils
-    /// "/Create". Ausgelagert, damit der Ablauf ohne TaskScheduler-Zugriff testbar bleibt:
-    /// Trigger beim Rechnerstart, das Kennwort des Benutzers, und die App mit
-    /// <see cref="ServiceArgument"/>.
-    ///
-    /// Der Befehlsteil gehoert hierher und nicht an den Aufruf: frueher setzte ihn
-    /// beides, und "schtasks" wies den doppelten /Create zurueck – der Auftrag liess
-    /// sich nie anlegen. Einmal hingestellt, einmal benutzt.
+    /// Startargument fuer die erhoehte Hilfsinstanz, die den Auftrag anlegt. Dahinter folgt der
+    /// Name der Pipe, ueber die sie Benutzer und Kennwort abholt – das Kennwort steht nie auf
+    /// einer Befehlszeile (sichtbar fuer andere Prozesse und in Prozess-Protokollen).
     /// </summary>
-    public static string BuildCreateCommand(string exePath, string user, string password)
+    public const string RegisterArgument = "--register-service-task";
+
+    /// <summary>Wie der Auftrag aussieht (I/O-frei, testbar).</summary>
+    public sealed record TaskPlan(string ExePath, string Arguments, string User)
     {
-        var executable = $"/TR \"\\\"{exePath}\\\" {ServiceArgument}\"";
-        return string.Join(' ',
-            "/Create",
-            $"/TN \"{TaskName}\"",
-            "/SC ONSTART",
-            "/RU", Quote(user),
-            "/RP", Quote(password),
-            "/RL HIGHEST",
-            executable);
+        /// <summary>Normale Rechte: die Ueberwachung braucht keine Administratorrechte, und die
+        /// EXE liegt in einem vom Benutzer beschreibbaren Ordner (sonst Rechteausweitung).</summary>
+        public const int RunLevelLimited = 0;   // TASK_RUNLEVEL_LUA
+        public const int TriggerBoot = 8;       // TASK_TRIGGER_BOOT
+        public const int LogonPassword = 1;     // TASK_LOGON_PASSWORD
+        public const int CreateOrUpdate = 6;    // TASK_CREATE_OR_UPDATE
+        /// <summary>Kein Zeitlimit – schtasks setzte sonst 72 Stunden, danach endete der Dauerbetrieb.</summary>
+        public const string NoTimeLimit = "PT0S";
     }
+
+    public static TaskPlan BuildPlan(string exePath, string user) => new(exePath, ServiceArgument, user);
 
     /// <summary>Legt den Auftrag an. Falsche Kennwoerter und fehlende Rechte kommen als Text zurück.</summary>
     public static (bool Ok, string Message) Install(string user, string password)
     {
         var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "TIMonitor.exe");
-        var arguments = BuildCreateCommand(exe, user, password);
+        var plan = BuildPlan(exe, user);
 
-        var (exit, output) = Run(arguments);
-        if (exit == 0)
-            return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
-
-        // Ein Auftrag, der ohne Anmeldung laeuft, darf nur ein erhohter Prozess anlegen.
-        // Die App faehrt mit "asInvoker" – also einmal nachfragen, statt still zu scheitern.
-        if (LooksDenied(exit, output))
+        try
         {
-            var (elevatedExit, _) = RunElevated(arguments);
-            if (elevatedExit == 0 || IsInstalled())
-                return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
-            return (false, "Die Nachfrage nach erhohten Rechten wurde abgebrochen. Ohne sie laesst "
-                           + "sich der Auftrag nicht anlegen.");
+            TaskRegistration.Register(plan, password);
+            return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
         }
-
-        return (false, DescribeFailure(output, exit));
+        catch (Exception ex) when (TaskRegistration.IsAccessDenied(ex))
+        {
+            // Ein Auftrag beim Rechnerstart braucht Administratorrechte. Die App faehrt mit
+            // "asInvoker" – also eine erhoehte Hilfsinstanz starten, statt still zu scheitern.
+            return ElevatedRegistration.Run(exe, user, password);
+        }
+        catch (Exception ex)
+        {
+            return (false, TaskRegistration.Describe(ex));
+        }
     }
 
     /// <summary>Entfernt den Auftrag wieder. Leerlauf ist kein Fehler – danach ist er nicht mehr da.</summary>
@@ -183,7 +181,174 @@ public static class ServiceInstallService
             return line;
         return "Der Auftrag konnte nicht angelegt werden (Fehler " + exit + ").";
     }
+}
 
-    /// <summary>Anfuehrungszeichen fuer ein Argument, das Leerzeichen enthalten kann.</summary>
-    private static string Quote(string value) => value.Contains(' ') ? "\"" + value + "\"" : value;
+/// <summary>
+/// Legt den Auftrag ueber die Taskplaner-Schnittstelle an (COM "Schedule.Service"). Benutzer
+/// und Kennwort gehen direkt an den Taskplaner, nicht ueber eine Befehlszeile.
+/// </summary>
+internal static class TaskRegistration
+{
+    public static void Register(ServiceInstallService.TaskPlan plan, string password)
+    {
+        var type = Type.GetTypeFromProgID("Schedule.Service")
+                   ?? throw new InvalidOperationException("Der Windows-Taskplaner ist nicht verfuegbar.");
+        dynamic service = Activator.CreateInstance(type)!;
+        service.Connect();
+        dynamic folder = service.GetFolder("\\");
+        dynamic definition = service.NewTask(0);
+
+        definition.RegistrationInfo.Description =
+            "TI-Monitor: Konnektor-Ueberwachung beim Rechnerstart, auch ohne Anmeldung.";
+        definition.Principal.LogonType = ServiceInstallService.TaskPlan.LogonPassword;
+        definition.Principal.RunLevel = ServiceInstallService.TaskPlan.RunLevelLimited;
+        definition.Settings.ExecutionTimeLimit = ServiceInstallService.TaskPlan.NoTimeLimit;
+        definition.Settings.DisallowStartIfOnBatteries = false;
+        definition.Settings.StopIfGoingOnBatteries = false;
+        definition.Settings.StartWhenAvailable = true;
+        definition.Settings.MultipleInstances = 2; // TASK_INSTANCES_IGNORE_NEW
+
+        definition.Triggers.Create(ServiceInstallService.TaskPlan.TriggerBoot);
+        dynamic action = definition.Actions.Create(0); // TASK_ACTION_EXEC
+        action.Path = plan.ExePath;
+        action.Arguments = plan.Arguments;
+        action.WorkingDirectory = Path.GetDirectoryName(plan.ExePath) ?? "";
+
+        folder.RegisterTaskDefinition(ServiceInstallService.TaskName, definition,
+            ServiceInstallService.TaskPlan.CreateOrUpdate, plan.User, password,
+            ServiceInstallService.TaskPlan.LogonPassword, Type.Missing);
+    }
+
+    /// <summary>E_ACCESSDENIED: fehlende Administratorrechte.</summary>
+    public static bool IsAccessDenied(Exception ex) =>
+        ex is UnauthorizedAccessException ||
+        ex is System.Runtime.InteropServices.COMException { HResult: unchecked((int)0x80070005) };
+
+    public static string Describe(Exception ex) => ex switch
+    {
+        System.Runtime.InteropServices.COMException { HResult: unchecked((int)0x8007052E) } =>
+            "Benutzername oder Kennwort ist falsch.",
+        System.Runtime.InteropServices.COMException { HResult: unchecked((int)0x80070569) } =>
+            "Dem Konto fehlt das Recht \"Als Batchauftrag anmelden\" (lokale Sicherheitsrichtlinie).",
+        _ => "Der Auftrag konnte nicht angelegt werden: " + ex.Message
+    };
+}
+
+/// <summary>
+/// Erhoehte Hilfsinstanz fuer das Anlegen des Auftrags. Das Kennwort geht ueber eine lokale
+/// Pipe, nie ueber die Befehlszeile. Abholen darf es nur der Prozess, den diese Instanz selbst
+/// gestartet hat – geprueft ueber die Prozess-ID des Gegenuebers.
+/// </summary>
+internal static class ElevatedRegistration
+{
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromMinutes(2);
+
+    public static (bool Ok, string Message) Run(string exe, string user, string password)
+    {
+        var pipeName = "TIMonitor-Register-" + Guid.NewGuid().ToString("N");
+        Process? helper;
+        try
+        {
+            using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.Out, 1,
+                System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+            helper = Process.Start(new ProcessStartInfo(exe, $"{ServiceInstallService.RegisterArgument} {pipeName}")
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            if (helper is null)
+                return (false, "Die erhoehte Hilfsinstanz konnte nicht gestartet werden.");
+
+            var connect = pipe.WaitForConnectionAsync();
+            if (!connect.Wait(ConnectTimeout))
+                return (false, "Die erhoehte Hilfsinstanz hat sich nicht gemeldet.");
+            if (!PipeClient.IsProcess(pipe, helper.Id))
+                return (false, "Unerwartete Gegenstelle an der Pipe – Abbruch, das Kennwort wurde nicht uebergeben.");
+
+            var payload = RegistrationPayload.Encode(user, password);
+            pipe.Write(payload, 0, payload.Length);
+            pipe.Flush();
+            pipe.WaitForPipeDrain();
+            Array.Clear(payload);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // UAC-Nachfrage abgebrochen.
+            return (false, "Die Nachfrage nach erhoehten Rechten wurde abgebrochen. Ohne sie laesst "
+                           + "sich der Auftrag nicht anlegen.");
+        }
+        catch (Exception ex)
+        {
+            return (false, "Der Auftrag konnte nicht angelegt werden: " + ex.Message);
+        }
+
+        using (helper)
+        {
+            helper.WaitForExit(120_000);
+            if (helper.HasExited && helper.ExitCode == 0)
+                return (true, "Der Auftrag laeuft beim naechsten Rechnerstart.");
+            return (false, ServiceInstallService.IsInstalled()
+                ? "Der Auftrag laeuft beim naechsten Rechnerstart."
+                : "Der Auftrag konnte nicht angelegt werden – Kennwort und Kontorechte pruefen (Details in error.log).");
+        }
+    }
+
+    /// <summary>Seite der erhoehten Hilfsinstanz: holt Benutzer und Kennwort ab und legt an.</summary>
+    public static int RunHelper(string pipeName)
+    {
+        try
+        {
+            using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", pipeName, System.IO.Pipes.PipeDirection.In);
+            pipe.Connect(30_000);
+            using var buffer = new MemoryStream();
+            pipe.CopyTo(buffer);
+            var (user, password) = RegistrationPayload.Decode(buffer.ToArray());
+            var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "TIMonitor.exe");
+            TaskRegistration.Register(ServiceInstallService.BuildPlan(exe, user), password);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            App.LogUnhandled("RegisterServiceTask", ex);
+            return 1;
+        }
+    }
+}
+
+/// <summary>Benutzer und Kennwort fuer die Pipe: Laenge + UTF-8, ohne Trennzeichen-Raten.</summary>
+internal static class RegistrationPayload
+{
+    public static byte[] Encode(string user, string password)
+    {
+        var u = Encoding.UTF8.GetBytes(user);
+        var p = Encoding.UTF8.GetBytes(password);
+        var result = new byte[8 + u.Length + p.Length];
+        BitConverter.GetBytes(u.Length).CopyTo(result, 0);
+        u.CopyTo(result, 4);
+        BitConverter.GetBytes(p.Length).CopyTo(result, 4 + u.Length);
+        p.CopyTo(result, 8 + u.Length);
+        return result;
+    }
+
+    public static (string User, string Password) Decode(byte[] data)
+    {
+        var userLength = BitConverter.ToInt32(data, 0);
+        if (userLength < 0 || 8 + userLength > data.Length)
+            throw new InvalidDataException("Ungueltige Daten an der Pipe.");
+        var user = Encoding.UTF8.GetString(data, 4, userLength);
+        var passwordLength = BitConverter.ToInt32(data, 4 + userLength);
+        if (passwordLength < 0 || 8 + userLength + passwordLength != data.Length)
+            throw new InvalidDataException("Ungueltige Daten an der Pipe.");
+        return (user, Encoding.UTF8.GetString(data, 8 + userLength, passwordLength));
+    }
+}
+
+/// <summary>Prozess-ID des Gegenuebers einer Named Pipe.</summary>
+internal static class PipeClient
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
+
+    public static bool IsProcess(System.IO.Pipes.NamedPipeServerStream pipe, int expectedProcessId) =>
+        GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid) && pid == (uint)expectedProcessId;
 }
