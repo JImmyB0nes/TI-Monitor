@@ -8,45 +8,47 @@ namespace TIMonitor.Tests;
 public sealed class ServiceInstallTests
 {
     [Fact]
-    public void Create_command_starts_the_app_in_service_mode_on_boot()
+    public void Plan_starts_the_app_in_service_mode_for_the_given_user()
     {
-        var exePath = @"C:\Program Files\TIMonitor\TIMonitor.exe";
-        var command = ServiceInstallService.BuildCreateCommand(exePath, @"WIN-PRAXIS\praxis", "kennwort");
-
-        Assert.Contains("/SC ONSTART", command);
-        // Der Taskplaner nimmt ein Befehlsstapel, in dem der Anwedungspfad selbst
-        // gequotet ist – deshalb steht dort ein " vor und nach dem Pfad.
-        Assert.Contains(exePath, command);
-        Assert.Contains(" --service", command);
-        Assert.Contains("/RU WIN-PRAXIS\\praxis", command);
-        Assert.Contains("/RP kennwort", command);
-        Assert.Contains("TI-Monitor", command);
+        var plan = ServiceInstallService.BuildPlan(@"C:\Users\Praxis\AppData\Local\Programs\TIMonitor\TIMonitor.exe", @"WIN-PRAXIS\praxis");
+        Assert.Equal("--service", plan.Arguments);
+        Assert.Equal(@"WIN-PRAXIS\praxis", plan.User);
     }
 
     [Fact]
-    public void Create_command_names_the_create_verb_once()
+    public void Task_runs_without_elevation_and_without_time_limit()
     {
-        // "schtasks" weist einen doppelten /Create als ungueltige Syntax zurueck. Der
-        // Befehlsteil gehoert zum Befehl, nicht zum Aufruf – faellt sonst erst im Dialog auf.
-        var command = ServiceInstallService.BuildCreateCommand(@"C:\app.exe", @"DOMAIN\user", "pw");
-        Assert.Equal(1, CountOccurrences(command, "/Create"));
+        // Normale Rechte: die EXE liegt in einem vom Benutzer beschreibbaren Ordner.
+        Assert.Equal(0, ServiceInstallService.TaskPlan.RunLevelLimited);
+        // Kein 72-Stunden-Limit wie bei schtasks.
+        Assert.Equal("PT0S", ServiceInstallService.TaskPlan.NoTimeLimit);
+        Assert.Equal(8, ServiceInstallService.TaskPlan.TriggerBoot);
     }
 
-    private static int CountOccurrences(string haystack, string needle)
+    [Theory]
+    [InlineData(@"WIN-PRAXIS\praxis", "kennwort")]
+    [InlineData(@"DOMAIN\Ein Benutzer", "ab\"cd")]
+    [InlineData(@"DOMAIN\user", "my pass\\")]
+    [InlineData(@"DOMAIN\Jürgen", "Grüße 123 €")]
+    [InlineData(@"DOMAIN\user", "")]
+    public void Pipe_payload_keeps_any_password_intact(string user, string password)
     {
-        var count = 0;
-        for (var at = haystack.IndexOf(needle, StringComparison.Ordinal); at >= 0;
-                 at = haystack.IndexOf(needle, at + needle.Length, StringComparison.Ordinal))
-            count++;
-        return count;
+        // Anfuehrungszeichen, Leerzeichen, Backslash am Ende, Umlaute: alles kommt genau so an.
+        var (u, p) = RegistrationPayload.Decode(RegistrationPayload.Encode(user, password));
+        Assert.Equal(user, u);
+        Assert.Equal(password, p);
     }
 
     [Fact]
-    public void Create_command_quotes_users_with_spaces()
+    public void Broken_pipe_payload_is_rejected()
     {
-        var command = ServiceInstallService.BuildCreateCommand(@"C:\app.exe", @"DOMAIN\Ein Benutzer", "pw");
-        Assert.Contains("/RU \"DOMAIN\\Ein Benutzer\"", command);
+        var data = RegistrationPayload.Encode("u", "p");
+        Assert.Throws<InvalidDataException>(() => RegistrationPayload.Decode(data[..^1]));
     }
+
+    [Fact]
+    public void Register_argument_is_distinct_from_service_mode() =>
+        Assert.NotEqual(ServiceInstallService.ServiceArgument, ServiceInstallService.RegisterArgument);
 
     [Fact]
     public void Service_argument_is_the_flag_the_app_understands()
@@ -68,25 +70,40 @@ public sealed class ServiceInstallTests
 /// <summary>Die Schwelle, ab der der Dienst seine Ueberwachung abgibt.</summary>
 public sealed class ServiceHostTests
 {
+    private static LogonWatch.Session S(int id, bool active, string? user, string? domain = "PRAXIS") => new(id, active, user, domain);
+    private static bool Decide(params LogonWatch.Session[] sessions) => LogonWatch.Decide(sessions, 0, "praxis", "PRAXIS");
+
     [Fact]
-    public void Nobody_at_the_console_means_keep_monitoring()
+    public void Logon_screen_after_boot_is_not_a_user()
     {
-        // Rechnerstart, niemand angemeldet: Windows meldet "keine Konsole".
-        Assert.False(LogonWatch.Decide(LogonWatch.NoConsoleSession, ownSessionId: 0));
+        // Rechnerstart: Dienst in Sitzung 0, Anmeldebildschirm in Sitzung 1 – ohne Benutzer.
+        Assert.False(Decide(S(0, false, "praxis"), S(1, true, "", null)));
+        Assert.False(Decide(S(0, false, "praxis"), S(1, true, null, null)));
     }
 
     [Fact]
-    public void Someone_at_another_console_means_step_down()
+    public void Same_account_logging_on_means_step_down()
     {
-        // Dienst in Sitzung 0, Anmeldung in Sitzung 1 – die Ueberwachung gehoert jetzt dorthin.
-        Assert.True(LogonWatch.Decide(consoleSessionId: 1, ownSessionId: 0));
+        // Anmeldung desselben Kontos an der Konsole oder per Remotedesktop – dort startet die App.
+        Assert.True(Decide(S(0, false, "praxis"), S(1, true, "praxis")));
+        Assert.True(Decide(S(0, false, "praxis"), S(2, true, "PRAXIS", "praxis")));
     }
 
     [Fact]
-    public void Own_console_is_not_a_handover()
+    public void Other_accounts_do_not_stop_monitoring()
     {
-        // Der Dienst selbst, falls Windows ihm je eine Konsole zuhaelt, darf nicht abbrechen.
-        Assert.False(LogonWatch.Decide(consoleSessionId: 0, ownSessionId: 0));
+        // Fernwartung unter eigenem Konto: dort laeuft kein TI-Monitor – weiter ueberwachen.
+        Assert.False(Decide(S(0, false, "praxis"), S(2, true, "fernwartung")));
+        // Gleicher Name, andere Domaene: ein anderes Konto.
+        Assert.False(Decide(S(0, false, "praxis"), S(2, true, "praxis", "ANDERE")));
+    }
+
+    [Fact]
+    public void Own_session_and_disconnected_sessions_are_no_handover()
+    {
+        Assert.False(Decide(S(0, true, "praxis")));
+        // Getrennte Remotesitzung (nicht aktiv) – niemand schaut zu.
+        Assert.False(Decide(S(0, false, "praxis"), S(3, false, "praxis")));
     }
 }
 

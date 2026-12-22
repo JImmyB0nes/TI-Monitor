@@ -33,7 +33,7 @@ public sealed class ServiceHost : IDisposable
     private readonly System.Threading.Timer _timer;
     private readonly Action _onStepDown;
     private readonly object _lock = new();
-    private Mutex? _appMutex;
+    private MutexKeeper? _appMutex;
     private Mutex? _serviceMarker;
     private bool _disposed;
     private bool _steppedDown;
@@ -45,7 +45,8 @@ public sealed class ServiceHost : IDisposable
     public ServiceHost(Func<AppSettings> settingsProvider, Action onStepDown)
     {
         _onStepDown = onStepDown;
-        _monitor = new ConnectorMonitor(settingsProvider);
+        // Keine sichtbare Sitzung: Warnungen nicht als gemeldet verbuchen (siehe CanNotify).
+        _monitor = new ConnectorMonitor(settingsProvider) { CanNotify = false };
         _timer = new System.Threading.Timer(_ => Check(), null, LogonInterval, Timeout.InfiniteTimeSpan);
     }
 
@@ -55,7 +56,7 @@ public sealed class ServiceHost : IDisposable
     /// </summary>
     public void Start()
     {
-        _appMutex = App.TryAcquireAppMutex();
+        _appMutex = MutexKeeper.TryAcquire();
         RegisterServicePresence();
 
         // Nur uebernehmen, wer die Muetze bekam. Laeuft schon eine Anzeige, wurde die
@@ -143,11 +144,8 @@ public sealed class ServiceHost : IDisposable
 
     private void ReleaseAppMutex()
     {
-        var mutex = Interlocked.Exchange(ref _appMutex, null);
-        if (mutex is null)
-            return;
-        try { mutex.ReleaseMutex(); } catch { /* ignore */ }
-        try { mutex.Dispose(); } catch { /* ignore */ }
+        var keeper = Interlocked.Exchange(ref _appMutex, null);
+        keeper?.Release();
     }
 
     private static void DisposeQuietly(ref Mutex? target)
@@ -176,35 +174,160 @@ public sealed class ServiceHost : IDisposable
 }
 
 /// <summary>
-/// Erkennt, ob ein Mensch am Rechner angekommen ist. Der Dienst laeuft in Sitzung 0, die
-/// Anmeldung legt eine eigene Sitzung an. Der Sprung ist die zuverlaessigste Anzeige, die
-/// dafuer ohne eigene Hilfsmittel auskommt.
+/// Erkennt, ob sich das Konto, unter dem der Dienst laeuft, angemeldet hat – an der Konsole
+/// oder per Remotedesktop. Dann startet dort die App mit Fenster und uebernimmt. Andere Konten
+/// (z. B. Fernwartung) zaehlen nicht: dort laeuft TI-Monitor in der Regel nicht, und der Dienst
+/// soll weiter ueberwachen. Der Anmeldebildschirm hat keinen Benutzer und zaehlt ebenfalls nicht.
 /// </summary>
 internal static class LogonWatch
 {
-    [DllImport("wtsapi32.dll", SetLastError = true)]
-    private static extern uint WTSGetActiveConsoleSessionId();
-
-    /// <summary>Wert, den Windows liefert, wenn kein Mensch an der Konsole sitzt.</summary>
-    internal const uint NoConsoleSession = 0xFFFFFFFF;
+    /// <summary>Eine Sitzung, wie Windows sie meldet (I/O-frei fuer die Entscheidung).</summary>
+    internal readonly record struct Session(int Id, bool Active, string? UserName, string? Domain = null);
 
     /// <summary>
-    /// Laeuft jemand an der Konsole? Als reine Entscheidung, damit der Ablauf ohne
-    /// Windows-Aufruf testbar bleibt.
+    /// Ist ausser der eigenen eine aktive Sitzung desselben Kontos da? Als reine Entscheidung,
+    /// damit der Ablauf ohne Windows-Aufruf testbar bleibt.
     /// </summary>
-    internal static bool Decide(uint consoleSessionId, int ownSessionId) =>
-        consoleSessionId != NoConsoleSession && consoleSessionId != (uint)ownSessionId;
+    internal static bool Decide(IEnumerable<Session> sessions, int ownSessionId, string ownUser, string? ownDomain) =>
+        sessions.Any(s => s.Id != ownSessionId && s.Active && IsSameAccount(s, ownUser, ownDomain));
+
+    private static bool IsSameAccount(Session s, string ownUser, string? ownDomain) =>
+        !string.IsNullOrWhiteSpace(s.UserName)
+        && string.Equals(s.UserName, ownUser, StringComparison.OrdinalIgnoreCase)
+        && (string.IsNullOrWhiteSpace(s.Domain) || string.IsNullOrWhiteSpace(ownDomain)
+            || string.Equals(s.Domain, ownDomain, StringComparison.OrdinalIgnoreCase));
+
+    private static bool _failureLogged;
 
     public static bool IsSomeoneAtTheConsole()
     {
         try
         {
-            return Decide(WTSGetActiveConsoleSessionId(), Process.GetCurrentProcess().SessionId);
+            return Decide(EnumerateSessions(), Process.GetCurrentProcess().SessionId,
+                Environment.UserName, Environment.UserDomainName);
         }
-        catch
+        catch (Exception ex)
         {
-            // Nicht zu entscheiden heisst: nichts abgeben. Lieber weiterueberwacht.
+            // Nicht zu entscheiden heisst: nichts abgeben. Lieber weiterueberwacht – aber einmal
+            // protokollieren, damit eine dauerhaft fehlschlagende Abfrage auffaellt.
+            if (!_failureLogged)
+            {
+                _failureLogged = true;
+                App.LogUnhandled("LogonWatch", ex);
+            }
             return false;
         }
+    }
+
+    private const int WtsActive = 0;
+    private const int WtsUserName = 5;
+    private const int WtsDomainName = 7;
+    private const uint NoConsoleSession = 0xFFFFFFFF;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WtsSessionInfo
+    {
+        public int SessionId;
+        public IntPtr WinStationName;
+        public int State;
+    }
+
+    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool WTSEnumerateSessionsW(IntPtr server, int reserved, int version, out IntPtr sessions, out int count);
+
+    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool WTSQuerySessionInformationW(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytes);
+
+    [DllImport("wtsapi32.dll")]
+    private static extern void WTSFreeMemory(IntPtr memory);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint WTSGetActiveConsoleSessionId();
+
+    private static string? Query(int sessionId, int infoClass)
+    {
+        if (!WTSQuerySessionInformationW(IntPtr.Zero, sessionId, infoClass, out var buffer, out _))
+            return null;
+        try { return Marshal.PtrToStringUni(buffer); }
+        finally { WTSFreeMemory(buffer); }
+    }
+
+    private static List<Session> EnumerateSessions()
+    {
+        var result = new List<Session>();
+        if (!WTSEnumerateSessionsW(IntPtr.Zero, 0, 1, out var list, out var count))
+        {
+            // Aufzaehlung verweigert: Rueckfall auf die Konsolensitzung. Scheitert auch das,
+            // gilt es als Fehler (protokolliert), nicht als "niemand da".
+            var console = WTSGetActiveConsoleSessionId();
+            if (console == NoConsoleSession)
+                return result;
+            var user = Query((int)console, WtsUserName);
+            if (user is null)
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Sitzungen konnten nicht abgefragt werden.");
+            result.Add(new Session((int)console, true, user, Query((int)console, WtsDomainName)));
+            return result;
+        }
+        try
+        {
+            var size = Marshal.SizeOf<WtsSessionInfo>();
+            for (var i = 0; i < count; i++)
+            {
+                var info = Marshal.PtrToStructure<WtsSessionInfo>(list + i * size);
+                result.Add(new Session(info.SessionId, info.State == WtsActive,
+                    Query(info.SessionId, WtsUserName), Query(info.SessionId, WtsDomainName)));
+            }
+        }
+        finally
+        {
+            WTSFreeMemory(list);
+        }
+        return result;
+    }
+}
+
+/// <summary>
+/// Haelt die App-Muetze auf einem eigenen Thread. Ein Mutex gehoert dem Thread, der ihn
+/// erworben hat – Freigeben von einem anderen Thread (hier: dem Pruef-Timer) wirft und liess
+/// die Muetze bis zum Prozessende belegt. Erwerb und Freigabe laufen deshalb beide hier.
+/// </summary>
+internal sealed class MutexKeeper
+{
+    private readonly ManualResetEventSlim _release = new(false);
+    private readonly Thread _thread;
+
+    private MutexKeeper(Thread thread) => _thread = thread;
+
+    /// <summary>Erwirbt die App-Muetze; null, wenn eine andere Instanz sie haelt.</summary>
+    public static MutexKeeper? TryAcquire()
+    {
+        var acquired = new ManualResetEventSlim(false);
+        Mutex? mutex = null;
+        MutexKeeper? keeper = null;
+        var thread = new Thread(() =>
+        {
+            mutex = App.TryAcquireAppMutex();
+            acquired.Set();
+            if (mutex is null)
+                return;
+            keeper!._release.Wait();
+            try { mutex.ReleaseMutex(); } catch { /* ignore */ }
+            try { mutex.Dispose(); } catch { /* ignore */ }
+        })
+        {
+            IsBackground = true,
+            Name = "TI-Monitor App-Muetze"
+        };
+        keeper = new MutexKeeper(thread);
+        thread.Start();
+        acquired.Wait();
+        return mutex is null ? null : keeper;
+    }
+
+    /// <summary>Gibt die Muetze frei und wartet kurz, bis das geschehen ist.</summary>
+    public void Release()
+    {
+        _release.Set();
+        _thread.Join(TimeSpan.FromSeconds(2));
     }
 }

@@ -138,6 +138,13 @@ public sealed class ConnectorMonitor : IDisposable
 
     public ConnectorMonitor(Func<AppSettings> settingsProvider) => _settingsProvider = settingsProvider;
 
+    /// <summary>
+    /// Kann diese Instanz Toasts zeigen? Im Dienstbetrieb (keine Anmeldung, keine sichtbare
+    /// Sitzung) nicht – dann darf auch nichts als "gemeldet" verbucht werden (Ablauf- und
+    /// PIN-Warnungen, Konfigurationsaenderungen), sonst saehe sie nach der Anmeldung nie jemand.
+    /// </summary>
+    public bool CanNotify { get; init; } = true;
+
     /// <summary>Restart-Schluessel der laufenden Ueberwachung (null = keine).</summary>
     private string? _runningKey;
 
@@ -404,7 +411,7 @@ public sealed class ConnectorMonitor : IDisposable
             // Timeline, nur den letzten Stand. Wer den Verlauf abschaltet, dem faellt sonst
             // lautlos auch die Warnung vor still gerollter Firmware oder verlegten Terminals weg.
             // Alle Aenderungen eines Abrufs in einem Toast statt einer Toast-Flut.
-            var changes = ConnectorConfigurationDiff.CompareAndRemember(snapshot, settings.Host);
+            var changes = CanNotify ? ConnectorConfigurationDiff.CompareAndRemember(snapshot, settings.Host) : [];
             if (changes.Count > 0)
                 Notify(L("Konnektor-Konfiguration geändert", "Connector configuration changed"),
                     string.Join("\n", changes.Take(5)) + (changes.Count > 5 ? L($"\n… und {changes.Count - 5} weitere", $"\n… and {changes.Count - 5} more") : ""),
@@ -1063,7 +1070,7 @@ public sealed class ConnectorMonitor : IDisposable
     private bool NotifyLedgerWarnings(ConnectorSettings settings, ConnectorSnapshot snapshot)
     {
         var due = ConnectorWarningStore.Update(ledger =>
-            EvaluateLedger(settings, ToastService.AreNotificationsEnabled, snapshot, ClientCertificateSubject, ClientCertificateNotAfter, ledger, DateTime.Now),
+            EvaluateLedger(settings, ToastService.AreNotificationsEnabled && CanNotify, snapshot, ClientCertificateSubject, ClientCertificateNotAfter, ledger, DateTime.Now),
             whenUnreadable: (IReadOnlyList<ConnectorAlert>)[]);
         var smcbShown = false;
         foreach (var alert in due)

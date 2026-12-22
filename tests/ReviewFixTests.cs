@@ -102,4 +102,27 @@ public sealed class ReviewFixTests
         Assert.NotEqual(one, two);
         Assert.Equal(one, HomeAssistantPushPolicy.Signature([Status("SMC-B läuft ab")]));
     }
+
+    [Fact]
+    public void Long_expired_certificate_is_reported_once_not_on_every_poll()
+    {
+        var snapshot = new ConnectorSnapshot
+        {
+            Cards = [new ConnectorCard { CardType = "SMC-KT", Iccsn = "80276003600000125111", CardHandle = "kt", CertificateExpirationDate = Now.AddDays(-90) }]
+        };
+        var ledger = new ConnectorWarningLedger();
+        var first = ConnectorCertificateExpiry.Evaluate(ConnectorCertificateExpiry.Collect(snapshot, null, null), ledger, Now);
+        var second = ConnectorCertificateExpiry.Evaluate(ConnectorCertificateExpiry.Collect(snapshot, null, null), ledger, Now.AddMinutes(5));
+        Assert.Single(first);
+        Assert.Empty(second);
+    }
+
+    [Fact]
+    public void Ledger_entries_of_removed_certificates_are_still_pruned()
+    {
+        var ledger = new ConnectorWarningLedger();
+        ledger.CertificateStages["SmcB:alt|20250101"] = 0;
+        ConnectorCertificateExpiry.Evaluate([], ledger, Now);
+        Assert.Empty(ledger.CertificateStages);
+    }
 }
