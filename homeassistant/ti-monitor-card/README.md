@@ -1,22 +1,19 @@
-# TI-Monitor-Karten
+# TI-Monitor cards
 
-Der **Quelltext** beider Dashboard-Karten liegt hier. Ausgeliefert und aktualisiert
-werden sie im Repo
-[`JImmyB0nes/TI-Monitor-Card`](https://github.com/JImmyB0nes/TI-Monitor-Card).
+This folder holds the **source** of both dashboard cards. They are shipped and updated from the
+[`JImmyB0nes/TI-Monitor-Card`](https://github.com/JImmyB0nes/TI-Monitor-Card) repository.
 
-Gründe für die Trennung: Home Assistant verwaltet eine Dashboard-Karte als eigene
-Update-Entität und zieht dafür die neueste Marke des Repos. Teile sie sich das Repo mit
-der Windows-App, greift die Update-Anzeige nach dem App-Release – und der enthält nun mal
-keine `ti-monitor-card.js`.
+Why they are separate: Home Assistant treats a dashboard card as its own update entity and uses the latest
+tag of the repository. If the card shared a repository with the Windows app, the update entity would pick up
+the app release, which contains no `ti-monitor-card.js`.
 
-| | Wo |
+| What | Where |
 | --- | --- |
-| Quelltext, Tests | `homeassistant/ti-monitor-card/` |
-| Auslieferung, Marken, Anleitung | [`TI-Monitor-Card`](https://github.com/JImmyB0nes/TI-Monitor-Card) |
-| Windows-App, Sensoren | [`TI-Monitor`](https://github.com/JImmyB0nes/TI-Monitor) |
+| Source, tests | `homeassistant/ti-monitor-card/` |
+| Distribution, tags, guide | [`TI-Monitor-Card`](https://github.com/JImmyB0nes/TI-Monitor-Card) |
+| Windows app, sensors | [`TI-Monitor`](https://github.com/JImmyB0nes/TI-Monitor) |
 
-Ablauf, wenn die Karte fertig ist: Im Repo `TI-Monitor` einen PR stellen, mergen, dann im
-Karten-Repo `./scripts/publish.sh 1.5.0` – das übernimmt die Datei, die Tests und die Marke.
+When the card is ready: open a pull request in `TI-Monitor`, merge it, then run
+`./scripts/publish.sh 1.5.0` in the card repository. The script copies the file and the tests and sets the tag.
 
-Die Funktionsbeschreibung der Karten steht in der
-[Karte-Anleitung](https://github.com/JImmyB0nes/TI-Monitor-Card).
+The cards are described in the [card guide](https://github.com/JImmyB0nes/TI-Monitor-Card).
